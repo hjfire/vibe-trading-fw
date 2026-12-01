@@ -13,7 +13,8 @@ The `get_market_data` tool supports **28 market-data sources**, one of them your
 | `tushare` | A / HK equities, mainland indices and listed funds | token | daily bars |
 | `gildata` | A / HK / CN index | `GILDATA_TOKEN` + `market_quotes` | Market quotes (explicit Gildata requests only) · `source="gildata"` |
 | `yahoo` | US / HK / Canada / UK | none | direct chart/quotes/options; TSX `.TO` / TSXV `.V`; LSE `.L` with declared-currency normalization |
-| `sina` · `stooq` | US | none | K-line to 1984 · EOD CSV |
+| `sina` | US | none | K-line to 1984 |
+| `stooq` | US (explicit-only) | none | retired from the default chain 2026-11: stooq.com answers every scripted client with a JavaScript bot challenge instead of CSV |
 | `yfinance` | US / HK / Canada / UK | none | wrapper; TSX `.TO` / TSXV `.V`; LSE `.L` under the same GBP/GBp contract |
 | `longbridge` | US / HK | App Key + App Secret + Access Token | optional historical OHLCV source; install the optional SDK |
 | `finnhub` · `alphavantage` · `tiingo` · `fmp` | US | key | optional providers |
@@ -33,7 +34,7 @@ configured `date_format`; an explicitly mapped date column takes precedence.
 **Fallback chains (by IP-ban risk):**
 
 - **A-share** → `futu` · `tencent` · `eastmoney` · `baostock` · `yahoo` · `akshare` · `tushare` · `local`
-- **US** → `futu` · `yahoo` · `stooq` · `sina` · `eastmoney` · `yfinance` · `tiingo` · `fmp` · `finnhub` · `alphavantage` · `longbridge` · `akshare` · `local`
+- **US** → `futu` · `yahoo` · `sina` · `eastmoney` · `yfinance` · `tiingo` · `fmp` · `finnhub` · `alphavantage` · `longbridge` · `akshare` · `local`
 - **HK** → `futu` · `tencent` · `eastmoney` · `yahoo` · `akshare` · `yfinance` · `tushare` · `longbridge` · `local`
 - **India (NSE/BSE)** → `yahoo` · `yfinance` · `india_broker` · `local`
 - **Brazil (B3 `.SA`)** → `yahoo` · `yfinance` · `b3_cotahist` · `local`

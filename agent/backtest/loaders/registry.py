@@ -240,8 +240,11 @@ FALLBACK_CHAINS: dict[str, list[str]] = {
     ],
     "us_equity": [
         "futu",
+        # stooq retired from the default chain 2026-11-30: every non-browser
+        # request now gets a JavaScript proof-of-work challenge page instead
+        # of CSV, from GitHub runners and a second network alike. The
+        # loader stays registered for explicit source="stooq" use.
         "yahoo",
-        "stooq",
         "sina",
         "eastmoney",
         "yfinance",

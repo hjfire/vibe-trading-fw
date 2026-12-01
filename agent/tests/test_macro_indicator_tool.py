@@ -36,6 +36,8 @@ from backtest.macro_series import (
     load_series,
     save_series,
 )
+from src.config.accessor import get_env_config
+from src.product.tool_policy import ToolPolicy
 from src.tools.macro_indicator_tool import (
     FetchMacroIndicatorTool,
     ReadMacroIndicatorsTool,
@@ -213,7 +215,7 @@ def test_registry_membership_on_a_fresh_install() -> None:
     """
     from src.tools import build_registry
 
-    names = set(build_registry().tool_names)
+    names = set(build_registry(policy=ToolPolicy.from_config(get_env_config())).tool_names)
     assert "read_macro_indicators" in names
     assert "fetch_macro_indicator" not in names
 
@@ -224,7 +226,7 @@ def test_a_configured_operator_sees_both_tools(
     from src.tools import build_registry
 
     configured_servers(ifind=_server(["get_edb_data"]))
-    names = set(build_registry().tool_names)
+    names = set(build_registry(policy=ToolPolicy.from_config(get_env_config())).tool_names)
     assert {"read_macro_indicators", "fetch_macro_indicator"} <= names
 
 

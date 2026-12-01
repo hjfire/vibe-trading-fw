@@ -252,11 +252,13 @@ class DataLoader:
         )
         if pair is None:
             return None
-        bars, factor = pair
+        bars, factor, has_factor_endpoint = pair
         ohlcv = bars[["open", "high", "low", "close", "volume"]]
         if not adjusted:
             return ohlcv
-        if factor is None and (_is_index(code) or _is_hk_equity(code)):
+        if factor is None and not has_factor_endpoint:
+            # No adjustment endpoint at all (index, HK, or an API client that
+            # does not expose one): raw is the only caliber it can serve.
             return ohlcv
 
         adjusted = apply_qfq(ohlcv, factor)
@@ -325,7 +327,8 @@ class DataLoader:
                 logger.warning("failed to fetch %s: %s", code, exc)
                 continue
             if pair is not None:
-                result[code] = pair
+                bars, factor, _ = pair
+                result[code] = (bars, factor)
         return result
 
     def _fetch_raw_daily_pair(
@@ -335,8 +338,13 @@ class DataLoader:
         end_date: str,
         *,
         fetch_factor: bool = True,
-    ) -> Optional[tuple[pd.DataFrame, Optional[pd.DataFrame]]]:
-        """Route by symbol type and return ``(unadjusted bars, factor frame)``."""
+    ) -> Optional[tuple[pd.DataFrame, Optional[pd.DataFrame], bool]]:
+        """Route by symbol type and return ``(bars, factor, has_factor_endpoint)``.
+
+        ``has_factor_endpoint`` separates "this API publishes no factor series"
+        from "the factor fetch failed": the loader returns raw bars for the
+        former but drops the symbol for the latter.
+        """
         if _is_us_equity(code) or _is_crypto(code):
             logger.warning("tushare does not support %s (US/crypto); skipping", code)
             return None
@@ -377,14 +385,14 @@ class DataLoader:
         ]
         bars = df[keep].dropna(subset=["open", "high", "low", "close"])
         if adjust is None or not fetch_factor:
-            return bars, None
+            return bars, None, adjust is not None
 
         try:
             factor = _call_with_backoff(adjust, ts_code=code, start_date=start_date, end_date=end_date)
         except Exception as exc:  # noqa: BLE001 - one bad fetch must not raise
             logger.warning("tushare adjustment-factor fetch failed for %s: %s", code, exc)
             factor = None
-        return bars, factor
+        return bars, factor, True
 
     def _merge_basic_fields(
         self,
