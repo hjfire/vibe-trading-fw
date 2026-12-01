@@ -239,6 +239,22 @@ class TestFetchDailyFrameRouting:
 
         assert loader._fetch_daily_frame("000001.SZ", "20250102", "20250110") is None
 
+    @pytest.mark.parametrize(
+        ("code", "bars_endpoint", "factor_endpoint"),
+        [
+            ("000001.SZ", "daily", "adj_factor"),
+            ("510050.SH", "fund_daily", "fund_adj"),
+        ],
+    )
+    def test_factor_fetch_failure_drops_symbol_instead_of_returning_raw(
+        self, code: str, bars_endpoint: str, factor_endpoint: str
+    ) -> None:
+        loader = self._make_loader()
+        getattr(loader.api, bars_endpoint).return_value = _make_ohlcv_df()
+        getattr(loader.api, factor_endpoint).side_effect = RuntimeError("token rejected")
+
+        assert loader._fetch_daily_frame(code, "20250102", "20250110") is None
+
     def test_an_index_is_not_adjusted(self) -> None:
         loader = self._make_loader()
         loader.api.index_daily.return_value = _make_ohlcv_df()

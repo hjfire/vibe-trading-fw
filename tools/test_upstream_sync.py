@@ -102,18 +102,18 @@ OVERLAP_FILES: tuple[str, ...] = (
 #: in place); 2026-11-09 upstream's guides/ restructure moved the tree/loader prose
 #: out of the READMEs and corrected MCP 84 -> 82 — ours README needles re-pin to
 #: the fork's translated intro line, theirs to the new guides/mcp.md link line,
-#: SKILL in place (ours 29, theirs 85 after the 2026-11-24 MCP 82 -> 85 move —
-#: test_distribution_skill_manifest.py). Re-pin is maintenance; deleting a row is not.
+#: SKILL in place; 2026-11-30 upstream removed tickerall and raised MCP 85 -> 86,
+#: so ours moves 29 -> 28 sources. Re-pin is maintenance; deleting a row is not.
 ANCHORS: dict[str, dict[str, tuple[str, ...]]] = {
     'ours': {
-        'README.md': ('The loader supports **29 market-data sources**, one of them your own on-disk **warehouse**.',),
-        'README_ar.md': ('يدعم المحمّل **29 مصدرا لبيانات السوق**، أحدها مستودع **warehouse** على قرصك.',),
-        'README_es.md': ('Hay **29 fuentes de datos de mercado**, una de ellas tu propio **warehouse** en disco.',),
-        'README_id.md': ('Tersedia **29 sumber data pasar**, salah satunya **warehouse** di disk Anda sendiri.',),
-        'README_ja.md': ('**29種類の市場データソース**に対応（うち1つは自分のオンディスク **warehouse**）。',),
-        'README_ko.md': ('**시장 데이터 소스 29개**를 지원합니다(그중 하나는 자신의 온디스크 **warehouse**).',),
-        'README_zh.md': ('支持 **29 个行情数据源**，其中之一是你自己的本地 **warehouse** 仓库。',),
-        'agent/SKILL.md': ('| `get_market_data` | Fetch OHLCV data (auto-detect + ordered fallback across 29 sources) | None* |',),
+        'README.md': ('The loader supports **28 market-data sources**, one of them your own on-disk **warehouse**.',),
+        'README_ar.md': ('يدعم المحمّل **28 مصدرا لبيانات السوق**، أحدها مستودع **warehouse** على قرصك.',),
+        'README_es.md': ('Hay **28 fuentes de datos de mercado**, una de ellas tu propio **warehouse** en disco.',),
+        'README_id.md': ('Tersedia **28 sumber data pasar**, salah satunya **warehouse** di disk Anda sendiri.',),
+        'README_ja.md': ('**28種類の市場データソース**に対応（うち1つは自分のオンディスク **warehouse**）。',),
+        'README_ko.md': ('**시장 데이터 소스 28개**를 지원합니다(그중 하나는 자신의 온디스크 **warehouse**).',),
+        'README_zh.md': ('支持 **28 个行情数据源**，其中之一是你自己的本地 **warehouse** 仓库。',),
+        'agent/SKILL.md': ('| `get_market_data` | Fetch OHLCV data (auto-detect + ordered fallback across 28 sources) | None* |',),
         'agent/backtest/loader_health.py': ('EXCLUDED_PUBLIC_SOURCES = {',),
         'agent/backtest/loaders/akshare_loader.py': (
             'def _sina_stock_symbol(code: str) -> Optional[str]:',
@@ -143,7 +143,7 @@ ANCHORS: dict[str, dict[str, tuple[str, ...]]] = {
         'README_ja.md': ('他のクライアントと出力先の変更は [MCP 設定](guides/mcp.md)を参照してください。',),
         'README_ko.md': ('다른 클라이언트와 출력 폴더 설정은 [MCP 구성](guides/mcp.md)을 참조하세요.',),
         'README_zh.md': ('其他客户端和自定义输出目录见 [MCP 配置](guides/mcp.md)。',),
-        'agent/SKILL.md': ('## Available MCP Tools (85)',),
+        'agent/SKILL.md': ('## Available MCP Tools (86)',),
         'agent/backtest/loader_health.py': (
             'def sanitize_evidence(text: str) -> str | None:',
             'class _LoaderWarningCollector(logging.Handler):',

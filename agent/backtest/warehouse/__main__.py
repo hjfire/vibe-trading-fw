@@ -7,8 +7,9 @@
     python -m backtest.warehouse sql "SELECT symbol, count(*) FROM bars GROUP BY 1"
 
 Two entry points run this parser: ``python -m backtest.warehouse`` and, through
-a pass-through sub-command, ``vibe-trading warehouse`` (see :file:`cli/_legacy.py`,
-which delegates argv untouched rather than restating these flags). Keeping the
+a pass-through sub-command, ``vibe-trading warehouse`` (see
+:file:`cli/commands/dispatch.py`, which delegates argv untouched rather than
+restating these flags). Keeping the
 flag surface in one file is the point: a second copy is how two CLIs drift apart.
 Exit codes are the contract for scripts: ``0`` success or a
 clean audit, ``1`` work that failed or a dirty audit, ``2`` a configuration
@@ -39,7 +40,7 @@ def build_parser(prog: str = "python -m backtest.warehouse") -> argparse.Argumen
 
     Args:
         prog: How the usage line names this entry point. The packaged CLI
-            (:file:`cli/_legacy.py`) passes ``"vibe-trading warehouse"`` so a
+            (:file:`cli/commands/dispatch.py`) passes ``"vibe-trading warehouse"`` so a
             reader can copy the help they are looking at, instead of being told
             to run a module path from a working directory they may not have.
 

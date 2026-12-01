@@ -27,7 +27,9 @@ from backtest.warehouse import store
 from backtest.warehouse.__main__ import build_parser
 from backtest.warehouse.layout import partition_file
 from backtest.warehouse.schema import normalize_bars
-from cli import _legacy
+from cli.commands import data_parser
+from cli.commands import dispatch as cli_dispatch
+from cli.commands.parser import build_parser as build_cli_parser
 
 #: Ten Mon-Fri sessions: enough of a grid that the audit calendar has a shape.
 _SESSIONS = pd.bdate_range("2020-01-06", periods=10)
@@ -64,7 +66,7 @@ def _write(root: Path, symbol: str, index: pd.DatetimeIndex) -> None:
 
 def _run(argv: list[str]) -> int:
     """Invoke the packaged CLI the way the console script does."""
-    return int(_legacy.main(list(argv)))
+    return int(cli_dispatch.main(list(argv)))
 
 
 # ---------------------------------------------------------------------------
@@ -74,7 +76,7 @@ def _run(argv: list[str]) -> int:
 
 def test_the_front_door_help_names_the_warehouse() -> None:
     """A user must not need the README to learn the command exists."""
-    help_text = _legacy._build_parser().format_help()
+    help_text = build_cli_parser().format_help()
 
     assert "warehouse" in help_text
     # The one-liner has to survive argparse's wrapping, or the entry is a bare
@@ -95,7 +97,7 @@ def test_warehouse_help_reaches_its_own_parser(argv: list[str], capsys) -> None:
 
     argparse will not forward a leading ``--help`` through a positional
     (REMAINDER does not match option-like tokens), so the command is intercepted
-    before :func:`cli._legacy.main` parses anything. Without that interception
+    before :func:`cli.commands.dispatch.main` parses anything. Without that interception
     this prints ``vibe-trading [-h] [--version] ...`` and exits 2.
     """
     code = _run(argv)
@@ -271,7 +273,7 @@ def test_json_output_is_exactly_one_parseable_document(tmp_path: Path, capsys) -
 
     _write(tmp_path, _PEER, _SESSIONS)
 
-    assert _legacy.main(["warehouse", "list", "--root", str(tmp_path), "--json"]) == 0
+    assert cli_dispatch.main(["warehouse", "list", "--root", str(tmp_path), "--json"]) == 0
     rows = json.loads(capsys.readouterr().out)
 
     assert [row["interval"] for row in rows] == ["1D"]
@@ -281,13 +283,12 @@ def test_json_output_is_exactly_one_parseable_document(tmp_path: Path, capsys) -
 def test_parser_stays_single_sourced() -> None:
     """The packaged CLI must not restate warehouse's flags.
 
-    ``_legacy`` registers the command name for discovery and hands argv over. If
-    someone copies ``--symbols``/``--universe`` into ``cli/_legacy.py`` to "fix"
+    ``cli.commands.data_parser`` registers the command name for discovery and
+    ``cli.commands.dispatch`` hands argv over. If someone copies
+    ``--symbols``/``--universe`` into ``cli/commands/data_parser.py`` to "fix"
     a parse error, the two copies drift and one of them starts lying.
     """
-    from cli import _legacy as legacy_mod
-
-    source = Path(legacy_mod.__file__).read_text(encoding="utf-8")
+    source = Path(data_parser.__file__).read_text(encoding="utf-8")
     start = source.index('subparsers.add_parser(\n        "warehouse"')
     block = source[start : start + 1200]
 
