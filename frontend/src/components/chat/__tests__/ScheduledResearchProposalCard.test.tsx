@@ -39,3 +39,24 @@ describe("scheduled proposal email format confirmation", () => {
     expect(screen.queryByText(i18n.t("scheduled.proposalPdfProtection"))).not.toBeInTheDocument();
   });
 });
+
+it("shows the project, cadence and destination on review controls", () => {
+  const review = proposal();
+  review.operation = "resume";
+  review.job.project_id = "prj_123456781234";
+  render(<ScheduledResearchProposalCard proposal={review} />);
+  expect(screen.getByText("prj_123456781234")).toBeVisible();
+  expect(screen.getByText("Research inbox")).toBeVisible();
+  expect(screen.getByText("60000")).toBeVisible();
+});
+
+it.each(["America/New_York", null])("formats the deadline in the scheduled zone %s even at epoch zero", timezone => {
+  const p = proposal();
+  p.job.schedule.timezone = timezone;
+  p.job.schedule.end_at = 0;
+  render(<ScheduledResearchProposalCard proposal={p} />);
+  const expected = new Intl.DateTimeFormat(i18n.language, {
+    timeZone: timezone ?? "UTC", dateStyle: "medium", timeStyle: "short",
+  }).format(0);
+  expect(screen.getByText(expected)).toBeInTheDocument();
+});

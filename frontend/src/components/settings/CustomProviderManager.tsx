@@ -1,3 +1,4 @@
+import { userError } from "@/lib/presentation/errors";
 import { CheckCircle2, KeyRound, Loader2, Plus, Save, Server, ShieldCheck, TestTube2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
@@ -17,7 +18,7 @@ const fieldClass = "w-full rounded-md border bg-background px-3 py-2 text-sm out
 const labelClass = "text-sm font-medium";
 const hintClass = "text-xs text-muted-foreground";
 
-export function CustomProviderManager({ onActivated }: { onActivated?: () => void }) {
+export function CustomProviderManager({ activeProvider, onActivated }: { activeProvider?: string; onActivated?: () => void }) {
   const { t } = useTranslation();
   const [profiles, setProfiles] = useState<CustomProviderProfile[]>([]);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -29,16 +30,18 @@ export function CustomProviderManager({ onActivated }: { onActivated?: () => voi
   const [saving, setSaving] = useState(false);
   const [activating, setActivating] = useState<string | null>(null);
 
-  const refresh = async () => {
+  const refresh = async (signal?: AbortSignal) => {
     const result = await api.listCustomProviders();
-    setProfiles(result.providers);
+    if (!signal?.aborted) setProfiles(result.providers);
   };
 
   useEffect(() => {
-    void refresh().catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : t("customProviders.loadFailed"));
+    const controller = new AbortController();
+    void refresh(controller.signal).catch((error: unknown) => {
+      if (!controller.signal.aborted) toast.error(userError(error, t("customProviders.loadFailed")));
     });
-  }, []);
+    return () => controller.abort();
+  }, [activeProvider, t]);
 
   const update = (key: keyof Draft, value: string) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -62,8 +65,10 @@ export function CustomProviderManager({ onActivated }: { onActivated?: () => voi
       setTestPreview(`${result.response_preview} · ${result.latency_ms} ms`);
       toast.success(t("customProviders.testPassed"));
     } catch (error: unknown) {
-      setTestError(error instanceof Error ? error.message : t("customProviders.testFailed"));
-      toast.error(error instanceof Error ? error.message : t("customProviders.testFailed"));
+      const message = error instanceof Error && /^Provider returned HTTP [1-5]\d{2}$/.test(error.message)
+        ? error.message : userError(error, t("customProviders.testFailed"));
+      setTestError(message);
+      toast.error(message);
     } finally {
       setTesting(false);
       setTestElapsed(0);
@@ -90,7 +95,7 @@ export function CustomProviderManager({ onActivated }: { onActivated?: () => voi
       await refresh();
       toast.success(t("customProviders.saved"));
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : t("customProviders.saveFailed"));
+      toast.error(userError(error, t("customProviders.saveFailed")));
     } finally {
       setSaving(false);
     }
@@ -105,7 +110,7 @@ export function CustomProviderManager({ onActivated }: { onActivated?: () => voi
       await refresh();
       toast.success(t("customProviders.activated", {label: profile.label}));
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : t("customProviders.activationFailed"));
+      toast.error(userError(error, t("customProviders.activationFailed")));
     } finally {
       setActivating(null);
     }

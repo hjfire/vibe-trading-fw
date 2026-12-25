@@ -1,11 +1,11 @@
+import "@/tests/isolateAnalysisState";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { clearAnalysisState } from "@/hooks/useAnalysisState";
 import { api } from "@/lib/api";
-import { OptionsChainTable } from "../OptionsChainTable";
 import type { OptionsChainResponse, OptionsContractRow } from "@/lib/options";
+import { OptionsChainTable } from "../OptionsChainTable";
 
 const { t } = vi.hoisted(() => ({ t: (key: string) => key }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t, i18n: { language: "en" } }) }));
 vi.mock("@/lib/api", () => ({ api: { getOptionsChain: vi.fn() } }));
 
 function chain(strikes: number[], atm: number | null): Extract<OptionsChainResponse, { ok: true }> {
@@ -22,7 +22,6 @@ function chain(strikes: number[], atm: number | null): Extract<OptionsChainRespo
   };
 }
 
-beforeEach(() => clearAnalysisState("options-chain"));
 afterEach(() => vi.resetAllMocks());
 
 it.each(["response", "network"])("retries the failed ticker and expiration after a %s error", async (failure) => {
@@ -61,4 +60,21 @@ it.each([
   render(<OptionsChainTable />);
   await waitFor(() => expect(screen.getByText("100")).toBeInTheDocument());
   expect(screen.queryByText("options.chain.atm")).not.toBeInTheDocument();
+});
+
+it("pairs strikes by price, flags crossed quotes and distinguishes missing open interest from zero", async () => {
+  const response = chain([95, 100, 105], 100);
+  const data = response.data!;
+  data.puts = [{ ...data.calls[1], contract_symbol: "put-100", bid: 1.77, ask: 1.72, open_interest: 0 }];
+  data.puts_count = 1;
+  vi.mocked(api.getOptionsChain).mockResolvedValue(response);
+  render(<OptionsChainTable />);
+  const current = await screen.findByRole("button", { name: "options.chain.strike 100 · options.chain.calls — · options.chain.puts 0" });
+  expect(current).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText("put-100")).toBeVisible();
+  expect(screen.getAllByText("options.chain.crossed")).toHaveLength(2);
+  fireEvent.keyDown(current, { key: "ArrowDown" });
+  expect(screen.getByText("call-105")).toBeVisible();
+  expect(screen.queryByText("put-100")).toBeNull();
+  expect(screen.getByRole("button", { name: /options.chain.strike 105/ })).toHaveFocus();
 });

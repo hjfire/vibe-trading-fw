@@ -45,13 +45,13 @@ function looksLikeApiPath(path: string): boolean {
   return segments.every((segment) => /^[\w.-]+$/.test(segment) && !segment.includes(".."));
 }
 
-/** Every path literal in an argument position of `fetch` / `call` / `*Request`. */
+/** Every path literal in an argument position of `fetch` / `fetchWithTimeout` / `call` / `*Request`. */
 function apiPathsIn(source: string): string[] {
   const code = stripComments(source).replace(/\$\{BASE\}/g, "");
   const found: string[] = [];
   // `*Request` and not just `request`: upstream's `performRequest` helper would
   // otherwise drop its call sites from this scanner without any signal.
-  for (const match of code.matchAll(/\b(?:fetch|call|\w*[Rr]equest)(?:<[^<>()]*>)?\s*\(\s*([^,\n]{0,160})/g)) {
+  for (const match of code.matchAll(/\b(?:fetch|fetchWithTimeout|call|\w*[Rr]equest)(?:<[^<>()]*>)?\s*\(\s*([^,\n]{0,160})/g)) {
     const literal = match[1].match(/^(["'`])(\/[^"'`\s]*)/);
     if (!literal) continue;
     const head = staticHead(literal[2]);
@@ -127,7 +127,7 @@ describe("every API path the clients call is proxied in dev", () => {
         "/api/udf/history",
         "/market/quote",
         "/sessions/",
-        "/correlation",
+        "/correlation/analysis",
         "/upload",
       ]),
     );
@@ -155,6 +155,7 @@ describe("the scanner's own filter", () => {
       'fetch("/alerts/rules", { method: "GET" })',
       'fetch(`/sessions/${sid}/goal`)',
       'request("/api/warehouse/status")',
+      'fetchWithTimeout("/market/quote", {}, async (r) => r)',
       // Not paths, or paths that cannot be matched as a prefix:
       'fetch("alerts/rules")',
       'fetch("//cdn.example/x")',
@@ -170,6 +171,7 @@ describe("the scanner's own filter", () => {
       "/alerts/rules",
       "/sessions/",
       "/api/warehouse/status",
+      "/market/quote",
     ]);
   });
 

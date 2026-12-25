@@ -174,7 +174,7 @@ class TestFoldSpec:
         for; ``MINUTE_BASES`` is what this module is willing to fold. If one grows a
         sixth entry the other has to, or a request folds off a base nobody can fetch.
         """
-        from src.api import market_routes
+        from src.api import chart_market_routes as market_routes
 
         assert {int(v) for v in market_routes._MINUTE_PERIODS.values()} == {
             int(b[:-1]) for b in MINUTE_BASES

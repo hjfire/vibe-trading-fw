@@ -71,7 +71,7 @@ from typing import Any, Awaitable, Callable
 from fastapi import Depends, FastAPI, Query
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 
-from src.api import interval_spec, market_routes
+from src.api import chart_market_routes as market_routes, interval_spec
 
 logger = logging.getLogger(__name__)
 

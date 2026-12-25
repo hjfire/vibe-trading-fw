@@ -35,21 +35,40 @@ def cmd_sessions() -> None:
     common.console.print(table)
 
 
-def cmd_session_chat(session_id: str, max_iter: int) -> None:
+def cmd_session_chat(session_id: str, max_iter: int, project: common.Optional[str] = None) -> int:
     """Continue a session through the canonical interactive loop.
 
     Args:
         session_id: ID of the session to resume.
         max_iter: Maximum agent iterations per turn in the interactive loop.
+        project: Research project to attach first, pinned (``--project``), or None.
+
+    Returns:
+        The interactive exit status, or a nonzero code if the session cannot be opened.
     """
+    from src.session.input_rules import check_session_id
     from src.session.store import SessionStore
 
+    try:
+        check_session_id(session_id)
+    except ValueError:
+        common.console.print("Invalid session ID.")
+        return common.EXIT_USAGE_ERROR
     store = SessionStore(base_dir=common.SESSIONS_DIR)
     session = store.get_session(session_id)
 
     if session is None:
         common.console.print(f"[red]Session {session_id} not found[/red]")
-        return
+        return 1
+    if project:
+        from src.projects import ProjectRefused
+        from src.projects.session import pin_offline
+
+        try:
+            pin_offline(session_id, project, common.SESSIONS_DIR)
+        except (ValueError, ProjectRefused) as exc:
+            common.console.print(f"[red]{exc}[/red]")
+            return 1
 
     messages = store.get_messages(session_id, limit=None)
     common.console.print(
@@ -62,7 +81,7 @@ def cmd_session_chat(session_id: str, max_iter: int) -> None:
 
     from cli.main import _interactive_loop
 
-    _interactive_loop(max_iter, resume_session_id=session_id, session_store=store)
+    return _interactive_loop(max_iter, resume_session_id=session_id, session_store=store)
 
 
 def cmd_upload(file_path: str) -> None:
@@ -91,12 +110,28 @@ def cmd_upload(file_path: str) -> None:
 def cmd_migrate_sessions() -> int:
     """Convert every pre-thread session into the canonical thread log.
 
-    Returns:
-        Zero after running migration and printing the number of migrated sessions.
-    """
-    from src.session.migration import migrate_all
+    A session whose files cannot be read is reported and skipped, so one malformed
+    session does not leave every later one unconverted.
 
-    results = migrate_all(common.SESSIONS_DIR)
-    migrated = sum(result.migrated for result in results)
-    common.console.print(f"Migrated {migrated} of {len(results)} sessions.")
-    return 0
+    Returns:
+        Zero when every session was converted or already current, one when any failed.
+    """
+    from src.session.migration import migrate_session
+
+    root = common.Path(common.SESSIONS_DIR)
+    session_dirs = (
+        [path for path in sorted(root.iterdir()) if path.is_dir() and (path / "session.json").exists()]
+        if root.exists() else []
+    )
+    migrated, failures = 0, []
+    for session_dir in session_dirs:
+        try:
+            migrated += migrate_session(session_dir).migrated
+        except ValueError as exc:
+            failures.append((session_dir.name, str(exc)))
+    common.console.print(f"Migrated {migrated} of {len(session_dirs)} sessions.")
+    for session_id, reason in failures:
+        common.console.print(
+            f"[red]Not migrated[/red] {common.rich_escape(session_id)}: {common.rich_escape(reason)}"
+        )
+    return 1 if failures else 0

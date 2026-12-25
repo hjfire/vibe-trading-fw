@@ -1,5 +1,7 @@
+import { AnswerReader } from "./AnswerReader";
+import { useCopyText } from "@/lib/clipboard";
 import i18n from '@/i18n';
-import { Component, lazy, memo, Suspense, useState, useCallback, type ReactNode } from "react";
+import { Component, lazy, memo, Suspense, type ReactNode } from "react";
 import { XCircle, RefreshCw, Copy, Check, Paperclip, Users, Target, Clock3 } from "lucide-react";
 import ReactMarkdown, { type Options as ReactMarkdownOptions } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -24,7 +26,7 @@ const markdownComponents: ReactMarkdownOptions["components"] = {
   table: ({ node, ...props }) => {
     void node;
     return (
-      <div className="overflow-x-auto">
+      <div tabIndex={0} className="overflow-x-auto focus-visible:outline-ring">
         <table {...props} />
       </div>
     );
@@ -120,44 +122,8 @@ export const MarkdownContent = memo(function MarkdownContent({
   );
 });
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall through to the selection-based compatibility path.
-  }
-
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.select();
-  let copied = false;
-  try {
-    copied = document.execCommand("copy");
-  } catch {
-    copied = false;
-  } finally {
-    textarea.remove();
-  }
-  return copied;
-}
-
 function CopyButton({ text, className }: { text: string; className?: string }) {
-  const [copied, setCopied] = useState(false);
-  const handleCopy = useCallback(async () => {
-    if (await copyText(text)) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-      return;
-    }
-    toast.error(i18n.t("messageBubble.copyFailed"));
-  }, [text]);
+  const { copied, handleCopy } = useCopyText(text, 1500);
   const label = copied ? i18n.t("messageBubble.copied") : i18n.t("messageBubble.copy");
   const placementClassName = className
     ?? "absolute top-2 end-2 bg-muted/80 hover:bg-muted opacity-0 group-hover:opacity-100";
@@ -212,7 +178,7 @@ export const MessageBubble = memo(function MessageBubble({ msg, onRetry }: Props
       <div className="flex justify-end group">
         <div className="relative max-w-[72%]">
           <div dir="auto" className="max-h-[40vh] overflow-y-auto break-words rounded-[18px] bg-muted px-4 py-3 pe-10 text-[15px] text-foreground leading-relaxed whitespace-pre-wrap">
-            {meta && (attachments.length > 0 || meta.swarmMode || meta.goalMode) && (
+            {meta && (attachments.length > 0 || meta.deskMode || meta.goalMode) && (
               <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 text-[10px] leading-none text-muted-foreground">
                 {attachments.map((attachment, index) => (
                   <span
@@ -225,10 +191,10 @@ export const MessageBubble = memo(function MessageBubble({ msg, onRetry }: Props
                     <span className="truncate">{attachment.filename}</span>
                   </span>
                 ))}
-                {meta.swarmMode && (
+                {meta.deskMode && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-background/60 px-2 py-1 text-muted-foreground">
                     <Users className="h-3 w-3" />
-                    {i18n.t("agent.swarmModeChip" as never)}
+                    {i18n.t("agent.deskModeChip" as never)}
                   </span>
                 )}
                 {meta.goalMode && (
@@ -256,7 +222,7 @@ export const MessageBubble = memo(function MessageBubble({ msg, onRetry }: Props
         <AgentAvatar />
         <div className="flex-1 min-w-0 space-y-1.5">
           <CopyButton text={msg.content} />
-          <MarkdownContent content={msg.content} />
+          <AnswerReader><MarkdownContent content={msg.content} /></AnswerReader>
           {msg.elapsed_ms != null && (
             <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground/55">
               <span className="inline-flex items-center gap-1 tabular-nums" title={i18n.t("messageBubble.elapsedTime")}>

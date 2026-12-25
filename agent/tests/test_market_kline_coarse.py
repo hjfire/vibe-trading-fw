@@ -21,7 +21,7 @@ import pandas as pd
 import pytest
 
 from src.api import interval_spec
-from src.api import market_routes
+from src.api import chart_market_routes as market_routes
 
 DAY_MS = 86_400_000
 

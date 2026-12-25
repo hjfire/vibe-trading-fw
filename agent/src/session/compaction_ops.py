@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Optional
 
+from src.session.context_budget import estimate_text_tokens
+
 KEEP_RECENT = 3
 
 COLLAPSE_PRESERVE_RECENT = 6
@@ -13,7 +15,11 @@ COLLAPSE_HEAD = 900
 COLLAPSE_TAIL = 500
 
 _STUB_RESULT_CONTENT = "[Result from earlier context — see summary above]"
-_HANDOFF_SUMMARY_PREFIX = "[Conversation compressed — handoff summary."
+# Layer 3 writes HANDOFF_SUMMARY_HEADING; layer 2 recognises the stem, which
+# also matches the older "[... handoff summary. Transcript: ...]" form that
+# saved sessions still carry.
+_HANDOFF_SUMMARY_STEM = "[Conversation compressed — handoff summary"
+HANDOFF_SUMMARY_HEADING = f"{_HANDOFF_SUMMARY_STEM}]"
 
 TAIL_TOKEN_BUDGET = 20_000
 SUMMARY_CHUNK_CHARS = 80_000
@@ -117,16 +123,18 @@ def _microcompact(
         return []
     newly_cleared = []
     for msg in tool_msgs[:-KEEP_RECENT]:
-        if target_tokens is not None and measure is not None and measure(messages) <= target_tokens:
-            break
         if preserve_tool_call_ids and msg.get("tool_call_id") in preserve_tool_call_ids:
             continue
         content = msg.get("content", "")
         # Re-clearing would replace the original payload size with the marker size.
-        if isinstance(content, str) and len(content) > 100 and not _is_cleared(content):
-            msg["content"] = _cleared_text(len(content))
-            if msg.get("name"):
-                newly_cleared.append(msg["name"])
+        if not isinstance(content, str) or len(content) <= 100 or _is_cleared(content):
+            continue
+        # Only a replacement changes the size, so measure right before one.
+        if target_tokens is not None and measure is not None and measure(messages) <= target_tokens:
+            break
+        msg["content"] = _cleared_text(len(content))
+        if msg.get("name"):
+            newly_cleared.append(msg["name"])
     surviving = {m.get("name") for m in tool_msgs if not _is_cleared(m.get("content"))}
     return sorted(set(newly_cleared) - surviving)
 
@@ -147,7 +155,7 @@ def _context_collapse(messages: list, *, preserve_tool_call_ids: Optional[set[st
         if not isinstance(content, str) or len(content) <= COLLAPSE_TEXT_MIN:
             continue
         # The handoff may be the only remaining copy of older context.
-        if content.startswith(_HANDOFF_SUMMARY_PREFIX):
+        if content.startswith(_HANDOFF_SUMMARY_STEM):
             continue
         if _result_data_gone(content):
             continue
@@ -176,17 +184,17 @@ def _context_collapse(messages: list, *, preserve_tool_call_ids: Optional[set[st
                 fn["arguments"] = "{}"
 
 
-def _msg_estimate_chars(msg: dict) -> int:
-    """Rough character size of a message for token budgeting."""
-    size = len(str(msg.get("content", "")))
+def _msg_estimate_tokens(msg: dict) -> int:
+    """Rough token size of a message for tail-preservation budgeting."""
+    parts = [str(msg.get("content", ""))]
     reasoning_content = msg.get("reasoning_content")
     if reasoning_content is not None:
-        size += len(str(reasoning_content))
+        parts.append(str(reasoning_content))
     for tc in msg.get("tool_calls") or []:
         fn = tc.get("function")
         if isinstance(fn, dict) and fn.get("arguments") is not None:
-            size += len(str(fn["arguments"]))
-    return size
+            parts.append(str(fn["arguments"]))
+    return estimate_text_tokens("".join(parts))
 
 
 def _tail_cut_index(body: list, budget: int = TAIL_TOKEN_BUDGET) -> int:
@@ -194,7 +202,7 @@ def _tail_cut_index(body: list, budget: int = TAIL_TOKEN_BUDGET) -> int:
     accumulated = 0
     cut_idx = len(body)
     for i in range(len(body) - 1, -1, -1):
-        msg_tokens = (_msg_estimate_chars(body[i]) // 4) + 10
+        msg_tokens = _msg_estimate_tokens(body[i]) + 10
         if accumulated + msg_tokens > budget:
             cut_idx = i + 1
             break

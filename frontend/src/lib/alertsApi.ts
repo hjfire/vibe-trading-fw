@@ -1,4 +1,5 @@
 import { authHeaders } from "@/lib/apiAuth";
+import { fetchWithTimeout } from "@/lib/apiTransport";
 import { isJsonReply, nonJsonReplyMessage } from "@/lib/apiReply";
 
 /**
@@ -225,24 +226,25 @@ async function errorFrom(res: Response): Promise<AlertApiError> {
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+  return fetchWithTimeout(path, {
     // A cached reply is a second opinion nobody asked for. This prefix is both
     // an API namespace and an SPA route, so a cache that keeps the wrong answer
     // here is a page that keeps failing after the server was fixed.
     cache: "no-store",
     ...init,
     headers: { "Content-Type": "application/json", ...authHeaders(), ...(init?.headers ?? {}) },
+  }, async (res) => {
+    if (!res.ok) throw await errorFrom(res);
+    const text = await res.text();
+    if (!text) return null as T;
+    // 200 + HTML is a fallback page, not a response: dev Vite answers any path
+    // whose prefix is not proxied with the shell, and `JSON.parse` of that is a
+    // bare `SyntaxError: Unexpected token '<'` shown to the operator as-is.
+    if (!isJsonReply(res)) {
+      throw new AlertApiError(nonJsonReplyMessage(path, res), res.status);
+    }
+    return JSON.parse(text) as T;
   });
-  if (!res.ok) throw await errorFrom(res);
-  const text = await res.text();
-  if (!text) return null as T;
-  // 200 + HTML is a fallback page, not a response: dev Vite answers any path
-  // whose prefix is not proxied with the shell, and `JSON.parse` of that is a
-  // bare `SyntaxError: Unexpected token '<'` shown to the operator as-is.
-  if (!isJsonReply(res)) {
-    throw new AlertApiError(nonJsonReplyMessage(path, res), res.status);
-  }
-  return JSON.parse(text) as T;
 }
 
 function qs(params: Record<string, string | number | boolean | null | undefined>): string {

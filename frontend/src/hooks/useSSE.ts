@@ -88,9 +88,10 @@ export function useSSE(config?: SSEConfig) {
     const knownTypes = [
       "item.started", "item.delta", "item.completed",
       "run.started", "run.completed", "run.failed", "run.cancelled",
-      "run.usage",
-      "swarm.started", "swarm.event",
-      "message.received", "session.created",
+      "run.usage", "run.waiting_user",
+      "swarm.started", "swarm.event", "desk.started", "desk.finished",
+      "background.started", "background.completed",
+      "message.received", "session.created", "session.project", "project.attached",
       "goal.created", "goal.evidence", "goal.updated",
       "mandate.proposal", "mandate.committed", "scheduled_research.proposal", "live.halted", "live.resumed", "live.action",
       "heartbeat", "done",
@@ -112,6 +113,9 @@ export function useSSE(config?: SSEConfig) {
         parsed = { raw: raw.data };
       }
 
+      if (raw.lastEventId && eventType === "item.delta" && parsed?.kind === "run.usage") {
+        parsed = { ...parsed, _sseEventId: raw.lastEventId };
+      }
       const handler = handlersRef.current[eventType] ?? handlersRef.current["message"];
       handler?.(parsed);
     };

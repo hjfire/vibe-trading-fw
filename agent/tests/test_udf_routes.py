@@ -21,7 +21,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from src.api import interval_spec, market_routes, udf_routes
+from src.api import chart_market_routes as market_routes, interval_spec, udf_routes
 
 DAY = 86400
 

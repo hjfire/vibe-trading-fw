@@ -1,28 +1,24 @@
+import { formatInZone } from "@/lib/cadence";
+import { useTranslation } from "react-i18next";
 import { memo, useState } from "react";
 import { CalendarClock, Check, X } from "lucide-react";
 
-import i18n from "@/i18n";
 import { api, type ScheduledResearchProposal } from "@/lib/api";
 
 interface Props {
   proposal: ScheduledResearchProposal;
 }
 
-function formatTime(value: number | null | undefined): string {
-  if (!value) return i18n.t("scheduled.proposalNoEnd");
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
 export const ScheduledResearchProposalCard = memo(function ScheduledResearchProposalCard({
   proposal,
 }: Props) {
+  const { i18n } = useTranslation();
   const [status, setStatus] = useState(proposal.status);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const job = proposal.job;
+  const operation = proposal.operation;
+  const control = operation === "pause" || operation === "resume" || operation === "check" ? i18n.t(`automation.${operation}`) : "";
   const isCreate = proposal.operation === "create";
 
   async function decide(commit: boolean) {
@@ -64,7 +60,7 @@ export const ScheduledResearchProposalCard = memo(function ScheduledResearchProp
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-wide text-orange-500">
-            {i18n.t(
+            {control || i18n.t(
               isCreate ? "scheduled.proposalCreateTitle" : "scheduled.proposalCancelTitle",
             )}
           </p>
@@ -72,7 +68,10 @@ export const ScheduledResearchProposalCard = memo(function ScheduledResearchProp
         </div>
       </div>
 
-      {isCreate && (
+      {job.project_id && <p className="mt-3 break-all text-sm">
+        {i18n.t("scheduled.projectSummary")} <bdi dir="ltr">{job.project_id}</bdi>
+      </p>}
+      {job.schedule && job.delivery && (
         <dl className="mt-4 grid gap-2 rounded-xl bg-muted/40 p-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">{i18n.t("scheduled.proposalCadence")}</dt>
@@ -84,7 +83,7 @@ export const ScheduledResearchProposalCard = memo(function ScheduledResearchProp
           </div>
           <div>
             <dt className="text-muted-foreground">{i18n.t("scheduled.proposalEndAt")}</dt>
-            <dd>{formatTime(job.schedule.end_at)}</dd>
+            <dd>{job.schedule.end_at == null ? i18n.t("scheduled.proposalNoEnd") : formatInZone(job.schedule.end_at, job.schedule.timezone || "UTC", i18n.language)}</dd>
           </div>
           <div>
             <dt className="text-muted-foreground">{i18n.t("scheduled.proposalDelivery")}</dt>
@@ -128,7 +127,7 @@ export const ScheduledResearchProposalCard = memo(function ScheduledResearchProp
           className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
         >
           <Check className="mr-1 h-4 w-4" />{" "}
-          {i18n.t(
+          {control || i18n.t(
             isCreate
               ? "scheduled.proposalConfirmCreate"
               : "scheduled.proposalConfirmCancel",

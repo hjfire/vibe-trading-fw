@@ -1,16 +1,17 @@
+import "@/tests/isolateAnalysisState";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { api } from "@/lib/api";
 import type { OptionsLabParams, OptionsPayoffResponse } from "@/lib/options";
-import { clearAnalysisState } from "@/hooks/useAnalysisState";
 import { OptionsLab } from "../OptionsLab";
-vi.mock("@/lib/api", () => ({ api: { analyzeOptionsPayoff: vi.fn(), compareOptionsStrategies: vi.fn() } }));
+
+vi.mock("@/lib/api", () => ({ api: { analyzeOptionsPayoff: vi.fn() } }));
 vi.mock("@/components/options/StrategyBuilder", () => ({ StrategyBuilder: ({ params, onParamsChange }: { params: OptionsLabParams; onParamsChange: (p: OptionsLabParams) => void }) => <button onClick={() => onParamsChange({ ...params, entry_spot: params.entry_spot + 10 })}>Edit spot</button> }));
 vi.mock("@/components/options/OptionsChainTable", () => ({ OptionsChainTable: () => <div>chain loaded</div> }));
 vi.mock("@/components/options/GreeksCards", () => ({ GreeksCards: () => null }));
 vi.mock("@/components/charts/OptionsScenarioMatrix", () => ({ OptionsScenarioMatrix: () => null }));
 vi.mock("@/components/charts/OptionsPayoffChart", () => ({ OptionsPayoffChart: ({ entrySpot, curve, comparisonCurves }: { entrySpot: number; curve: { pnl: number[] }; comparisonCurves?: Array<{ label: string }> }) => <><div data-testid="payoff">{entrySpot}:{curve.pnl.join(",")}</div><div data-testid="comparison-curves">{comparisonCurves?.map((entry) => entry.label).join(",")}</div></> }));
 const output: OptionsPayoffResponse = { status: "ok", inputs: {}, summary: { net_premium: 10, entry_commission: 0, entry_cost: 10, entry_side: "debit", breakevens: [110], breakeven_intervals: [], max_profit: null, max_loss: -10, profit_unbounded: true, loss_unbounded: false }, greeks: { delta: 0, gamma: 0, theta: 0, vega: 0, rho: 0 }, expiry_curve: { spot: [100], pnl: [7] }, scenario_grid: { iv_values: [], spot: [], pnl: [] }, limitations: [] };
-beforeEach(() => { clearAnalysisState("options"); vi.clearAllMocks(); vi.useFakeTimers(); });
+beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers(); });
 afterEach(() => vi.useRealTimers());
 async function tick() { await act(async () => { await vi.advanceTimersByTimeAsync(260); }); }
 it("aborts the previous request immediately on edit, even before the debounce starts", async () => {
@@ -30,7 +31,12 @@ it("keeps old chart parameters consistent and restores completed results without
   fireEvent.click(screen.getByText("Edit spot"));
   expect(screen.getByTestId("payoff")).toHaveTextContent("100:7");
   expect(screen.getByText("Showing the previous parameters’ result")).toBeInTheDocument();
-  await tick(); page.unmount(); render(<OptionsLab />); await tick();
+  const previous = screen.getByRole("region", { name: "Showing the previous parameters’ result" });
+  expect(previous).toHaveTextContent("Entry spot 100");
+  expect(previous).toHaveTextContent("Strike");
+  await tick();
+  expect(previous).not.toBeInTheDocument();
+  page.unmount(); render(<OptionsLab />); await tick();
   expect(screen.getByTestId("payoff")).toHaveTextContent("110:7");
   expect(api.analyzeOptionsPayoff).toHaveBeenCalledTimes(2);
   expect(screen.queryByText("chain loaded")).not.toBeInTheDocument();
@@ -89,16 +95,28 @@ it("passes backend alternative curves into the shared payoff chart", async () =>
 });
 
 it("keeps scenario comparison on the completed request while the builder changes", async () => {
-  vi.mocked(api.analyzeOptionsPayoff).mockResolvedValue(output);
-  vi.mocked(api.compareOptionsStrategies).mockReturnValue(new Promise(() => {}));
+  const grid = { iv_values: [0.3], spot: [100], pnl: [[7]] };
+  vi.mocked(api.analyzeOptionsPayoff).mockResolvedValue({
+    ...output, scenario_grid: grid,
+    comparisons: [{ left_label: "Strategy 1", right_label: "Current strategy", status: "unavailable", reason_code: "no_stock_notional" }],
+    alternatives: [{ ...output, label: "Strategy 1", scenario_grid: grid }],
+  });
   render(<OptionsLab />); await tick();
   fireEvent.click(screen.getByText("Save legs for comparison")); await tick();
   fireEvent.click(screen.getByRole("button", { name: /Spot x IV Scenario Matrix/ }));
-  await act(async () => {});
-  expect(api.compareOptionsStrategies).toHaveBeenCalledTimes(1);
-  expect(vi.mocked(api.compareOptionsStrategies).mock.calls[0][0].entry_spot).toBe(100);
-
+  expect(screen.getByText(/Without a stock position/)).toBeInTheDocument();
+  expect(screen.getByTestId("scenario-delta")).toBeInTheDocument();
+  expect(api.analyzeOptionsPayoff).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByText("Edit spot")); await tick();
-  expect(api.compareOptionsStrategies).toHaveBeenCalledTimes(2);
-  expect(vi.mocked(api.compareOptionsStrategies).mock.calls[1][0].entry_spot).toBe(110);
+  expect(api.analyzeOptionsPayoff).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(api.analyzeOptionsPayoff).mock.lastCall![0].entry_spot).toBe(110);
+});
+
+it("retries a failed analysis without showing backend diagnostics", async () => {
+  vi.mocked(api.analyzeOptionsPayoff).mockRejectedValueOnce(new Error("/private/path")).mockResolvedValueOnce(output);
+  render(<OptionsLab />); await tick();
+  expect(screen.getByRole("alert")).not.toHaveTextContent("/private/path");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" })); await tick();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByTestId("payoff")).toHaveTextContent("100:7");
 });

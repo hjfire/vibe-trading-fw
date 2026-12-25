@@ -1,4 +1,5 @@
 import { authHeaders } from "@/lib/apiAuth";
+import { fetchWithTimeout } from "@/lib/apiTransport";
 import type { KLineData, Period, PeriodType } from "klinecharts";
 import { isCustomSpec, specMs, specPeriodShape } from "./customInterval";
 
@@ -165,7 +166,7 @@ export function normalizeInterval(value: unknown): AnyInterval {
  * When the script named a timeframe (`requestedMs`, from `tfToMs`), choose the
  * supported key nearest it that is still finer than the chart; otherwise fall
  * back to the finest period. Returns `null` when the chart is already the
- * finest we can fetch (a 1-minute chart has no lower sub-bar here) or when the
+ * finest we can load (a 1-minute chart has no lower sub-bar here) or when the
  * request is not actually a lower timeframe — the caller then passes no
  * `lowerBars`, and the builtin degrades to an empty array as before.
  */
@@ -293,13 +294,17 @@ export async function fetchKline(params: {
   q.set("adjust", params.adjust ?? DEFAULT_ADJUST);
   if (params.before) q.set("to", String(Math.floor(params.before / 1000)));
   if (params.session) q.set("session", params.session);
-  const res = await fetch(`/api/udf/history?${q.toString()}`, {
-    headers: authHeaders(),
-    signal: params.signal,
-  });
-  const body = (await res.json().catch(() => ({}))) as Partial<UdfHistoryResponse> & { detail?: string };
-  if (!res.ok) {
-    throw new Error(body.errmsg || body.detail || `HTTP ${res.status}`);
+  const { ok, status, body } = await fetchWithTimeout(
+    `/api/udf/history?${q.toString()}`,
+    { headers: authHeaders(), signal: params.signal },
+    async (res) => ({
+      ok: res.ok,
+      status: res.status,
+      body: (await res.json().catch(() => ({}))) as Partial<UdfHistoryResponse> & { detail?: string },
+    }),
+  );
+  if (!ok) {
+    throw new Error(body.errmsg || body.detail || `HTTP ${status}`);
   }
   if (body.s === "error") {
     // The protocol answers a broken request with HTTP 200 and `s: "error"`, so
@@ -329,10 +334,17 @@ export async function fetchKline(params: {
 export async function fetchQuotes(symbols: string[]): Promise<QuoteRow[]> {
   const q = new URLSearchParams();
   q.set("symbols", symbols.join(","));
-  const res = await fetch(`/market/quote?${q.toString()}`, { headers: authHeaders() });
-  const body = (await res.json().catch(() => ({}))) as { quotes?: QuoteRow[]; error?: string; detail?: string };
-  if (!res.ok) {
-    throw new Error(body.error || body.detail || `HTTP ${res.status}`);
+  const { ok, status, body } = await fetchWithTimeout(
+    `/market/quote?${q.toString()}`,
+    { headers: authHeaders() },
+    async (res) => ({
+      ok: res.ok,
+      status: res.status,
+      body: (await res.json().catch(() => ({}))) as { quotes?: QuoteRow[]; error?: string; detail?: string },
+    }),
+  );
+  if (!ok) {
+    throw new Error(body.error || body.detail || `HTTP ${status}`);
   }
   return Array.isArray(body.quotes) ? body.quotes : [];
 }

@@ -1,9 +1,10 @@
+import "@/tests/isolateAnalysisState";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { shannon } from "@/lib/shannon";
+import type { CorrelationAnalysisResponse } from "@/lib/api";
+
 vi.mock("@/lib/shannon", () => ({ shannon: { status: vi.fn() } }));
 import { Correlation } from "../Correlation";
-import { clearAnalysisState } from "@/hooks/useAnalysisState";
-import type { CorrelationAnalysisResponse } from "@/lib/api";
 
 const apiMock = vi.hoisted(() => ({ getCorrelationAnalysis: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
@@ -17,7 +18,7 @@ function response(label: string): CorrelationAnalysisResponse {
   return { correlation: { labels: [label], matrix: [[1]] }, regime: null, errors: {},
     coverage: { requested: [label], missing: [], observations: 30, first_date: "2026-01-01", last_date: "2026-02-12", diagnostics: {} } };
 }
-beforeEach(() => { vi.mocked(shannon.status).mockResolvedValue({configured: false}); clearAnalysisState("correlation"); apiMock.getCorrelationAnalysis.mockReset(); });
+beforeEach(() => { vi.mocked(shannon.status).mockResolvedValue({configured: false}); apiMock.getCorrelationAnalysis.mockReset(); });
 
 it("marks old results and rejects a late response after editing the query", async () => {
   apiMock.getCorrelationAnalysis.mockResolvedValueOnce(response("OLD"));
@@ -75,4 +76,32 @@ it("hides the diagnosis tab while the capability is unavailable", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Compute" }));
   expect(await screen.findByTestId("correlation-result")).toHaveTextContent("FREE");
   expect(screen.queryByRole("tab", { name: /Shannon/ })).not.toBeInTheDocument();
+});
+
+it("ranks peers by absolute correlation, preserves signs and distinguishes zero from missing", async () => {
+  apiMock.getCorrelationAnalysis.mockResolvedValueOnce({
+    ...response("A"),
+    correlation: { labels: ["A", "B", "C"], matrix: [[1, null, 0], [null, 1, -0.91], [0, -0.91, 1]] },
+  });
+  render(<Correlation />);
+  fireEvent.click(screen.getByRole("button", { name: "Compute" }));
+  expect(await screen.findByText("-0.9100", { selector: "strong" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Swap" }));
+  fireEvent.click(screen.getByRole("button", { name: /A 0.0000/ }));
+  expect(screen.getByText("0.0000", { selector: "strong" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "A" }));
+  fireEvent.click(screen.getByRole("button", { name: /B —/ }));
+  expect(screen.getByText("—", { selector: "strong" })).toBeVisible();
+});
+
+it("keeps request diagnostics private and allows recomputing", async () => {
+  apiMock.getCorrelationAnalysis.mockRejectedValueOnce(new Error("/private/config"))
+    .mockResolvedValueOnce(response("VALID"));
+  render(<Correlation />);
+  const compute = screen.getByRole("button", { name: "Compute" });
+  fireEvent.click(compute);
+  expect(await screen.findByRole("alert")).not.toHaveTextContent("/private/config");
+  fireEvent.click(compute);
+  expect(await screen.findByTestId("correlation-result")).toHaveTextContent("VALID");
+  expect(screen.queryByRole("alert")).toBeNull();
 });

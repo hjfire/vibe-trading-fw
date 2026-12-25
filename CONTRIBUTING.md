@@ -10,6 +10,35 @@ For general project setup (`pip install -e ".[dev]"`, dev servers,
 `pytest --ignore=agent/tests/e2e_backtest`), see the README. For bug reports
 and feature requests, use the GitHub issue templates.
 
+## The cleanup is complete
+
+I ([@warren618](https://github.com/warren618)) welcome external pull requests
+again. Thank you to everyone who helped find and fix bugs during the cleanup.
+
+**Bug fixes come first.** You can submit a fix directly without opening an
+issue or waiting for approval. Please focus on one problem, include steps to
+reproduce it and add a regression test. Link any related issue. A reproducible
+bug report is valuable even if you don't have a fix.
+
+I also welcome repairs to existing data sources, compatibility fixes and
+performance improvements. For performance changes, include before and after
+measurements on the same workload.
+
+**I only accept new features in the six areas of the [2027 H1 roadmap](guides/project.md#-roadmap).**
+These are Workspace, Personal Agent, Connected Apps, Team Mode, Open Financial
+Data and Real-time Voice. This restriction applies to new features, including
+new markets, brokers, connectors, factors and data sources. Bug fixes are
+welcome throughout the project.
+
+[Open an issue](https://github.com/HKUDS/Vibe-Trading/issues/new/choose)
+first. Describe the use case and proposed scope. Wait for me to confirm the
+direction and mark the issue `accepted` before starting implementation.
+Keep the PR within that agreed scope.
+
+[Issues](https://github.com/HKUDS/Vibe-Trading/issues) are open for feedback
+on v0.1.21. Include your installed version, platform, what you expected and
+what happened. Remove credentials and account details from examples and logs.
+
 Pull requests and pushes that change only root README files and documentation
 images under `assets/` run the README link and repository safety checks. The
 desktop app icon at `assets/icon.png`, any mixed code or configuration change,
@@ -17,7 +46,8 @@ and manually dispatched CI runs use the full test matrix.
 
 The Web UI bounds API requests (including reading the response body) to two
 minutes by default. Set `VITE_API_TIMEOUT_MS` in `frontend/.env.local` before
-starting Vite or building the frontend to change this limit. Conversation-list
+starting Vite or building the frontend to change this limit. Values above 2,147,483,647 ms
+exceed the timer range and fall back to two minutes. Conversation-list
 requests use at most 15 seconds so an unavailable backend shows a connection
 error and a retry action promptly. Timed-out writes are never retried
 automatically: the server may still be processing them, so check the current
@@ -311,8 +341,18 @@ project's MIT license (see `LICENSE`).
 
 ## Broker Bring-up Checklist
 
-Apply this checklist to every new connector or capability change. A generated
-matrix row records a declaration; attach separate evidence for runtime claims.
+Start with the user workflow in the issue, such as reading positions or placing
+an order on a broker demo account. Reuse an existing transport when it already
+serves that workflow across brokers. Account and position reads can also ship as
+an [operator-installed read-only adapter](guides/portfolio-and-brokers.md#local-read-only-connectors).
+Treat paper and live execution as separate increments with their own evidence.
+
+A built-in SDK connector registers its profiles once and implements
+`src/trading/connectors/<name>/sdk.py`. The registered profiles drive SDK
+dispatch and the capability matrix.
+
+Apply the relevant checks to each capability change. The generated matrix
+records declared capabilities. Record runtime evidence separately.
 
 - [ ] Declare each paper/live and read-only/trading profile separately in the
   connector's `profiles.py`. Do not transfer a paper permission into a live
@@ -343,7 +383,8 @@ matrix row records a declaration; attach separate evidence for runtime claims.
   PYTHONPATH=agent python -m src.trading.capability_matrix
   pytest agent/tests/test_capability_matrix.py -q
   ```
-  Include the generated profile rows and verification evidence in the same PR.
+  Include the generated profile rows with the implementation and link the
+  verification evidence from its issue.
 
 ### Public-source health lane
 
@@ -362,8 +403,7 @@ application's dependency range. The canary imports the checkout's loader code
 directly, without installing the full application dependency set.
 
 Each active unauthenticated network loader has a liquid canary symbol. The
-local-file loader and retired mootdx source are explicitly excluded with a
-reason; mootdx remains available through explicit source selection. Adding a public loader requires updating the
+canary catalog records why it excludes local sources. Adding a public loader requires updating the
 canary catalog, enforced by the offline test suite. Probes bypass the loader
 cache and run with a temporary home and no inherited credentials. Each source
 has a 120-second total subprocess deadline, including two attempts, and the

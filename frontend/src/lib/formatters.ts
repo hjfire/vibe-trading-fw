@@ -36,10 +36,6 @@ const METRIC_LABELS_ZH: Record<string, string> = {
   information_ratio: "IR",
 };
 
-// Canonical metric key set (English labels). Kept exported so consumers and
-// tests have a stable label map; localized lookups go through getMetricLabel.
-export const METRIC_LABELS = METRIC_LABELS_EN;
-
 export function getMetricLabel(k: string): string {
   const lang = i18n.language;
   if (lang.startsWith('zh') && Object.prototype.hasOwnProperty.call(METRIC_LABELS_ZH, k)) {
@@ -84,15 +80,16 @@ export const DISPLAY_ORDER = [
   "benchmark_return", "excess_return", "information_ratio", "final_value", "avg_holding_days",
 ];
 
-export function formatTimestamp(ts: number): string {
-  const d = new Date(ts);
-  return `${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
-}
-
 export function abbreviateNum(v: number): string {
   const abs = Math.abs(v);
   if (abs >= 1e9) return (v / 1e9).toFixed(1) + "B";
   if (abs >= 1e6) return (v / 1e6).toFixed(1) + "M";
   if (abs >= 1e4) return (v / 1e3).toFixed(0) + "K";
   return v.toLocaleString();
+}
+
+/** Mandate amounts must keep fractional limits on every surface. */
+export function formatUsd(value?: number): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return `$${value.toLocaleString("en-US", { maximumSignificantDigits: 17 })}`;
 }

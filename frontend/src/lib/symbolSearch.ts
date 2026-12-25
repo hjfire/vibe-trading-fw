@@ -1,4 +1,5 @@
 import { authHeaders } from "@/lib/apiAuth";
+import { fetchWithTimeout } from "@/lib/apiTransport";
 
 /** Client for GET /market/symbols — the local code/name roster behind the
  *  symbol picker. Its own module (like marketApi.ts, not the upstream api.ts)
@@ -95,15 +96,19 @@ export async function searchSymbols(
   const q = new URLSearchParams();
   q.set("q", query);
   q.set("limit", String(limit));
-  const res = await fetch(`/market/symbols?${q.toString()}`, {
-    headers: authHeaders(),
-    signal,
-  });
-  const body = (await res.json().catch(() => ({}))) as Partial<SymbolSearchResponse> & {
-    detail?: string;
-  };
-  if (!res.ok) {
-    throw new Error(body.error || body.detail || `HTTP ${res.status}`);
+  const { ok, status, body } = await fetchWithTimeout(
+    `/market/symbols?${q.toString()}`,
+    { headers: authHeaders(), signal },
+    async (res) => ({
+      ok: res.ok,
+      status: res.status,
+      body: (await res.json().catch(() => ({}))) as Partial<SymbolSearchResponse> & {
+        detail?: string;
+      },
+    }),
+  );
+  if (!ok) {
+    throw new Error(body.error || body.detail || `HTTP ${status}`);
   }
   return {
     status: body.status ?? "ok",
@@ -122,8 +127,11 @@ export async function searchSymbols(
  * blocks this promise.
  */
 export async function refreshSymbolRoster(): Promise<SymbolSearchResponse> {
-  const res = await fetch("/market/symbols?refresh=true&limit=1", { headers: authHeaders() });
-  return (await res.json()) as SymbolSearchResponse;
+  return fetchWithTimeout(
+    "/market/symbols?refresh=true&limit=1",
+    { headers: authHeaders() },
+    async (res) => (await res.json()) as SymbolSearchResponse,
+  );
 }
 
 /**

@@ -31,7 +31,7 @@ import pandas as pd
 import pytest
 
 from src.api import interval_spec as spec_mod
-from src.api import market_routes
+from src.api import chart_market_routes as market_routes
 from src.api.interval_spec import (
     MONTH_SECONDS,
     WEEK_SECONDS,

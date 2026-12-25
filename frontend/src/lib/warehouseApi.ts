@@ -1,4 +1,5 @@
 import { authHeaders } from "@/lib/apiAuth";
+import { fetchWithTimeout } from "@/lib/apiTransport";
 import { isJsonReply, nonJsonReplyMessage } from "@/lib/apiReply";
 
 /**
@@ -148,7 +149,7 @@ async function errorFrom(path: string, res: Response): Promise<WarehouseApiError
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+  return fetchWithTimeout(path, {
     // A cached reply is a second opinion nobody asked for. When the route is
     // missing this endpoint used to be handed index.html carrying ETag and
     // Last-Modified but no Cache-Control, so the browser kept that wrong answer
@@ -156,10 +157,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     cache: "no-store",
     ...init,
     headers: { "Content-Type": "application/json", ...authHeaders(), ...(init?.headers ?? {}) },
+  }, async (res) => {
+    if (!res.ok) throw await errorFrom(path, res);
+    if (!isJsonReply(res)) throw nonJsonError(path, res);
+    return (await res.json()) as T;
   });
-  if (!res.ok) throw await errorFrom(path, res);
-  if (!isJsonReply(res)) throw nonJsonError(path, res);
-  return (await res.json()) as T;
 }
 
 function qs(params: Record<string, string | number | boolean | undefined>): string {

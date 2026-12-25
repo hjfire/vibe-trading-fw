@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import pytest
 
-from src.api import market_routes
+from src.api import chart_market_routes as market_routes
 
 
 def _minute_frame(n: int = 3, day: str = "2026-09-04") -> pd.DataFrame:

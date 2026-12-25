@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { NAVIGATION_GROUPS } from "@/components/layout/navigation";
+import { NAVIGATION_ITEMS } from "@/components/layout/navigation";
 import { SUPPORTED_LANGUAGES } from "@/i18n";
 
 /**
@@ -13,7 +13,7 @@ import { SUPPORTED_LANGUAGES } from "@/i18n";
  * item list (components/layout/navigation.ts) and eleven locale files; the five
  * fork entries live in i18n/fork/, so the pair can drift on either side.
  *
- * The expected key set is derived from NAVIGATION_GROUPS rather than written
+ * The expected key set is derived from NAVIGATION_ITEMS rather than written
  * out, so adding an entry without its copy fails here.
  */
 
@@ -46,8 +46,22 @@ function readLocale(code: string): Record<string, any> {
   );
 }
 
-const navItems = NAVIGATION_GROUPS.flatMap((group) => [...group.items]);
-const groupIds = NAVIGATION_GROUPS.map((group) => group.id);
+const navItems = NAVIGATION_ITEMS;
+// The desk entry predates the flat item list and takes its copy from the
+// desk namespace; every other entry uses the layout/navigation namespaces.
+function copyPath(id: string, family: "label" | "description" | "instruction"): string[] {
+  if (family === "label") return id === "desk" ? ["desk", "title"] : ["layout", id];
+  if (family === "description") return id === "desk" ? ["desk", "description"] : ["navigation", "descriptions", id];
+  return id === "desk" ? ["desk", "choose"] : ["navigation", "instructions", id];
+}
+function copyAt(locale: Record<string, any>, path: string[]): unknown {
+  let value: any = locale;
+  for (const key of path) value = value?.[key];
+  return value;
+}
+function pathLabel(path: string[]): string {
+  return path.length === 2 ? path.join(".") : `${path[0]}.${path[1]}.${path[2]}`;
+}
 const codes = SUPPORTED_LANGUAGES.map((language) => language.code);
 
 describe("the locale registry and the locale files agree", () => {
@@ -67,14 +81,10 @@ describe.each(codes)("sidebar copy for %s", (code) => {
 
   it("labels every navigation entry", () => {
     for (const { id } of navItems) {
-      expect(locale.layout?.[id], `layout.${id}`).toBeTypeOf("string");
-      expect(locale.layout?.[id], `layout.${id}`).not.toHaveLength(0);
-    }
-  });
-
-  it("names every navigation group", () => {
-    for (const id of groupIds) {
-      expect(locale.navigation?.groups?.[id], `navigation.groups.${id}`).not.toHaveLength(0);
+      const path = copyPath(id, "label");
+      const label = copyAt(locale, path);
+      expect(label, pathLabel(path)).toBeTypeOf("string");
+      expect(label, pathLabel(path)).not.toHaveLength(0);
     }
   });
 
@@ -82,10 +92,8 @@ describe.each(codes)("sidebar copy for %s", (code) => {
     for (const { id } of navItems) {
       // The compact sidebar renders these as the link title, and the expanded
       // one as the line under the label, so they are not optional.
-      expect(
-        locale.navigation?.descriptions?.[id],
-        `navigation.descriptions.${id}`,
-      ).not.toHaveLength(0);
+      const path = copyPath(id, "description");
+      expect(copyAt(locale, path), pathLabel(path)).not.toHaveLength(0);
     }
   });
 
@@ -94,10 +102,8 @@ describe.each(codes)("sidebar copy for %s", (code) => {
       // PageHelp returns early for the agent entry, so only the others need
       // the long instruction paragraph.
       if (id === "agent") continue;
-      expect(
-        locale.navigation?.instructions?.[id],
-        `navigation.instructions.${id}`,
-      ).not.toHaveLength(0);
+      const path = copyPath(id, "instruction");
+      expect(copyAt(locale, path), pathLabel(path)).not.toHaveLength(0);
     }
   });
 
@@ -109,16 +115,18 @@ describe.each(codes)("sidebar copy for %s", (code) => {
 
   it("never ships a key path as its own value", () => {
     const flat = [
-      ...navItems.map(({ id }) => ["layout", id, locale.layout?.[id]]),
-      ...navItems.map(({ id }) => [
-        "navigation.descriptions",
-        id,
-        locale.navigation?.descriptions?.[id],
-      ]),
-    ] as [string, string, unknown][];
-    for (const [namespace, id, value] of flat) {
+      ...navItems.map(({ id }) => {
+        const path = copyPath(id, "label");
+        return [pathLabel(path), copyAt(locale, path)] as [string, unknown];
+      }),
+      ...navItems.map(({ id }) => {
+        const path = copyPath(id, "description");
+        return [pathLabel(path), copyAt(locale, path)] as [string, unknown];
+      }),
+    ];
+    for (const [keyPath, value] of flat) {
       if (typeof value !== "string") continue;
-      expect(value, `${namespace}.${id}`).not.toBe(`${namespace}.${id}`);
+      expect(value, keyPath).not.toBe(keyPath);
     }
   });
 });

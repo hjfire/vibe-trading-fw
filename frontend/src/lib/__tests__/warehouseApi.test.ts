@@ -119,12 +119,21 @@ describe("audit query building", () => {
   });
 
   it("still hands the abort signal to fetch", async () => {
-    serverReturns({ status: "ok", clean: true });
     const controller = new AbortController();
+    let seen: AbortSignal | undefined;
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      seen = init?.signal ?? undefined;
+      return new Promise((_resolve, reject) => {
+        seen?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      });
+    }));
 
-    await warehouseApi.audit({ signal: controller.signal });
+    const pending = warehouseApi.audit({ signal: controller.signal });
+    expect(seen?.aborted).toBe(false);
+    controller.abort();
 
-    expect(lastInit().signal).toBe(controller.signal);
+    expect(seen?.aborted).toBe(true);
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
 });
 

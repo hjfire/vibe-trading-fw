@@ -86,7 +86,7 @@ def _default_bars(symbol: str, interval: str, count: int, adjust: str) -> List[D
     Raises:
         Exception: Whatever the loader raises; the caller records it per rule.
     """
-    from src.api.market_routes import _kline_sync
+    from src.api.chart_market_routes import _kline_sync
 
     payload = _kline_sync(symbol, interval, count, adjust, None)
     rows = payload.get("bars") if isinstance(payload, dict) else None
@@ -114,7 +114,7 @@ def _default_portfolio() -> tuple[List[Mapping[str, Any]], List[Mapping[str, Any
 
 def _default_quote(symbol: str) -> Mapping[str, Any]:
     """Fetch one live quote row for message context (best effort)."""
-    from src.api.market_routes import _quote_one
+    from src.api.chart_market_routes import _quote_one
 
     return _quote_one(symbol) or {}
 

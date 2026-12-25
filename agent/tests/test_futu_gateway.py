@@ -394,18 +394,18 @@ class TestRealtimeQuotes:
 class TestQuoteRowShaping:
     def test_unparseable_timestamp_yields_no_quote(self):
         """A fabricated timestamp would sort alerts and charts wrong."""
-        from src.api.market_routes import _live_quote_row
+        from src.api.chart_market_routes import _live_quote_row
 
         assert _live_quote_row("700.HK", {"last": 442.8, "update_time": "not-a-date"}) is None
 
     def test_missing_last_price_yields_no_quote(self):
-        from src.api.market_routes import _live_quote_row
+        from src.api.chart_market_routes import _live_quote_row
 
         assert _live_quote_row("700.HK", {"last": None, "update_time": "2026-09-04"}) is None
         assert _live_quote_row("700.HK", None) is None
 
     def test_valid_row_is_shaped_into_the_quote_contract(self):
-        from src.api.market_routes import _live_quote_row
+        from src.api.chart_market_routes import _live_quote_row
 
         row = _live_quote_row(
             "700.HK", {"last": 442.81234, "change_pct": 2.264, "update_time": "2026-09-04 16:07:59"}

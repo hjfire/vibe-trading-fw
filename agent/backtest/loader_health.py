@@ -56,14 +56,6 @@ EXCLUDED_PUBLIC_SOURCES = {
     # operator's last ``warehouse sync``, so a canary would be reporting on the
     # operator's disk rather than on a public endpoint's health.
     "warehouse": "operator bar store on local disk, not a public endpoint",
-    # Retired 2026-10-08 (HKUDS/Vibe-Trading#1729): TDX servers stopped
-    # answering the mootdx/tdxpy client protocol in 2026-07
-    # (mootdx/mootdx#157) and upstream is dormant. The loader stays
-    # registered for explicit use but is out of the default chain.
-    "mootdx": "upstream TDX protocol dead since 2026-07 (mootdx/mootdx#157)",
-    # Retired 2026-11-30: stooq.com serves a JavaScript proof-of-work page to
-    # every scripted client; there is no CSV left to probe.
-    "stooq": "serves a JavaScript bot challenge instead of CSV since 2026-11",
 }
 DEPENDENCIES = {
     "akshare": "akshare",

@@ -24,13 +24,17 @@ raises out of :meth:`StockNewsTool.execute`.
 
 from __future__ import annotations
 
+
 import json
 import logging
 from datetime import datetime, timezone
+from functools import partial
 from typing import Any
 
 from backtest.loaders import eastmoney_client, yahoo_client
 
+from src.tools._result_paging import clamp_limit
+from src.tools.tool_errors import tool_error
 from src.data_gateway.reads import public_data_read
 from src.agent.tools import BaseTool
 
@@ -51,27 +55,9 @@ _GLOBAL_QUERY = "财经"
 # Bounds so a noisy upstream can never return an unbounded payload.
 _DEFAULT_LIMIT = 20
 _MAX_LIMIT = 50
+_clamp_limit = partial(clamp_limit, default=_DEFAULT_LIMIT, maximum=_MAX_LIMIT)
 # Per-article body trim so the envelope stays compact for the LLM.
 _SNIPPET_CHARS = 280
-
-
-def _clamp_limit(raw: Any) -> int:
-    """Coerce a caller-supplied ``limit`` into the supported ``1.._MAX_LIMIT`` range.
-
-    Args:
-        raw: The raw ``limit`` value from the tool arguments (any type).
-
-    Returns:
-        An integer in ``[1, _MAX_LIMIT]``, falling back to ``_DEFAULT_LIMIT``
-        when ``raw`` is missing or non-numeric.
-    """
-    try:
-        value = int(raw)
-    except (TypeError, ValueError, OverflowError):
-        return _DEFAULT_LIMIT
-    if value < 1:
-        return 1
-    return min(value, _MAX_LIMIT)
 
 
 def _suffix_of(code: str) -> str:
@@ -149,12 +135,13 @@ def _em_article(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _fetch_eastmoney_news(query: str, limit: int) -> list[dict[str, Any]]:
+def _fetch_eastmoney_news(query: str, limit: int, *, newest_first: bool = False) -> list[dict[str, Any]]:
     """Fetch China-market news headlines for a query from Eastmoney.
 
     Args:
         query: Free-text search term (bare code or keyword).
         limit: Maximum number of articles to return.
+        newest_first: Order by publication time before the provider limits results.
 
     Returns:
         A capped list of compact article records; empty when none.
@@ -175,7 +162,7 @@ def _fetch_eastmoney_news(query: str, limit: int) -> list[dict[str, Any]]:
             "param": {
                 "cmsArticleWebOld": {
                     "searchScope": "default",
-                    "sort": "default",
+                    "sort": "time" if newest_first else "default",
                     "pageIndex": 1,
                     "pageSize": limit,
                 }
@@ -276,6 +263,10 @@ class StockNewsTool(BaseTool):
         "China-market finance articles. "
         'Example: {"code": "600519.SH", "scope": "stock", "limit": 10}.'
     )
+    catalog_summary = (
+        "Fetch recent news headlines for one stock (A-share, US, HK, Brazil) or broad "
+        "China-market finance news."
+    )
     parameters = {
         "type": "object",
         "properties": {
@@ -343,7 +334,7 @@ class StockNewsTool(BaseTool):
             A success or error JSON envelope.
         """
         try:
-            articles = _fetch_eastmoney_news(_GLOBAL_QUERY, limit)
+            articles = _fetch_eastmoney_news(_GLOBAL_QUERY, limit, newest_first=True)
         except Exception as exc:  # noqa: BLE001 - surface any fetch failure as envelope
             logger.warning("global news fetch failed: %s", exc)
             return self._error(f"eastmoney news fetch failed: {exc}")
@@ -379,6 +370,10 @@ class StockNewsTool(BaseTool):
             # spelling (PETR4.SA) is the listing.
             if suffix == "SA":
                 query = code.upper()
+            # A dotted US share class (BRK.B.US) is hyphenated on Yahoo
+            # (BRK-B); the bare-query split would collapse it to BRK.
+            elif suffix == "US":
+                query = yahoo_client.map_symbol(code)
             return self._stock_via_yahoo(code, query, limit)
         return self._error(
             f"unsupported market for code {code!r}; expected suffix in "
@@ -429,14 +424,4 @@ class StockNewsTool(BaseTool):
             ensure_ascii=False,
         )
 
-    @staticmethod
-    def _error(message: str) -> str:
-        """Render a failure envelope as a JSON string.
-
-        Args:
-            message: Human-readable error text.
-
-        Returns:
-            ``{"ok": false, "error": message}`` as a JSON string.
-        """
-        return json.dumps({"ok": False, "error": message}, ensure_ascii=False)
+    _error = staticmethod(tool_error)

@@ -33,6 +33,7 @@
  */
 
 import { authHeaders } from "@/lib/apiAuth";
+import { fetchWithTimeout } from "@/lib/apiTransport";
 import type { UdfHistoryColumns } from "@/lib/marketApi";
 
 /** Everything below `/api/udf` is fixed by the protocol; the prefix is not. */
@@ -110,9 +111,10 @@ const MAX_EMPTY_WINDOW_HOPS = 3;
 
 /** `GET /config`, kept so `onReady` and the resolution offer share one source. */
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { headers: authHeaders(), signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return (await res.json()) as T;
+  return fetchWithTimeout(url, { headers: authHeaders(), signal }, async (res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return (await res.json()) as T;
+  });
 }
 
 function withBase(baseUrl: string, path: string, params: Record<string, string | number | undefined>) {

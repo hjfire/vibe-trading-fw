@@ -15,7 +15,6 @@ import {
   fractionToPct,
   getPreset,
   ivLabel,
-  nearestStrikeIndex,
   niceStrikeStep,
   pctToFraction,
   parsePositiveGrid,
@@ -23,7 +22,6 @@ import {
   volatilitySurfaceIssue,
   STRATEGY_PRESETS,
   type OptionLeg,
-  type OptionsContractRow,
 } from "../options";
 
 it.each(["America/Los_Angeles", "America/New_York", "UTC", "Asia/Singapore"])("keeps the source expiration date in %s", (timeZone) => {
@@ -231,34 +229,11 @@ describe("bidAskSpreadPct", () => {
   it("returns null for missing or non-positive mid", () => {
     expect(bidAskSpreadPct(null, 2)).toBeNull();
     expect(bidAskSpreadPct(1, null)).toBeNull();
+    expect(bidAskSpreadPct(-1, 2)).toBeNull();
+    expect(bidAskSpreadPct(2, 1)).toBeNull();
+    expect(bidAskSpreadPct(1, 1)).toBe(0);
     expect(bidAskSpreadPct(-1, 1)).toBeNull();
     expect(bidAskSpreadPct(NaN, 1)).toBeNull();
-  });
-});
-
-describe("nearestStrikeIndex", () => {
-  const row = (strike: number): OptionsContractRow => ({
-    contract_symbol: `X${strike}`,
-    strike,
-    last_price: null,
-    bid: null,
-    ask: null,
-    volume: null,
-    open_interest: null,
-    implied_volatility: null,
-    in_the_money: false,
-    expiration: 0,
-  });
-
-  it("finds the strike closest to the reference spot", () => {
-    const rows = [row(90), row(95), row(100), row(105)];
-    expect(nearestStrikeIndex(rows, 101)).toBe(2);
-    expect(nearestStrikeIndex(rows, 93)).toBe(1);
-  });
-
-  it("returns -1 for empty rows or invalid spot", () => {
-    expect(nearestStrikeIndex([], 100)).toBe(-1);
-    expect(nearestStrikeIndex([row(100)], NaN)).toBe(-1);
   });
 });
 

@@ -1,4 +1,4 @@
-import { buildTranscript, emptyThreadView, historyReply, type ThreadView } from "@/lib/threadItems";
+import { buildTranscript, historyReply, type ThreadView } from "@/lib/threadItems";
 import type { ThreadDisplayItem } from "@/lib/api";
 
 function item(partial: Partial<ThreadDisplayItem>): ThreadDisplayItem {
@@ -24,6 +24,24 @@ function interruptedView(): ThreadView {
 }
 
 describe("buildTranscript", () => {
+  it("only plots the server projection of a successful lookup", () => {
+    const prices = [{ symbol: "ABC", source: "local", currency: "USD", start: "2026-01-06", end: "2026-01-07", closes: [6, 7] }];
+    function replay(status: string, observed_prices?: typeof prices) {
+      const view = interruptedView();
+      view.entries[1] = {
+        key: "result", seq: 2, turnId: "turn-1", type: "tool_result", state: "recorded",
+        item: item({ seq: 2, type: "tool_result", name: "get_market_data", status, observed_prices, content: JSON.stringify(prices) }),
+        receivedAt: 100_500,
+      };
+      return buildTranscript(view, {}, {
+        displayUser: content => ({ content }), interruptedLabel: "Interrupted", failedLabel: "Failed",
+      }).find(row => row.type === "thinking")?.meta?.activity?.steps[0].prices;
+    }
+    expect(replay("ok", prices)).toEqual(prices);
+    expect(replay("error", prices)).toBeUndefined();
+    expect(replay("ok")).toBeUndefined();
+  });
+
   it("shows the recovered reply text for an interrupted turn", () => {
     const rows = buildTranscript(interruptedView(), {
       "turn-1": { content: "Recovered partial response" },
@@ -67,3 +85,29 @@ describe("buildTranscript", () => {
     expect(rows.some((row) => row.content === "provider output truncated")).toBe(true);
   });
 });
+
+describe("saved paper receipts", () => {
+  const id = "a".repeat(32);
+  it.each([
+    ["paper_trade", { account_id: id }, id],
+    ["paper_account", { id, base_currency: "USD" }, id],
+    ["paper_trade", { error: "invalid", account_id: id }, undefined],
+    ["paper_trade", { account_id: "../outside" }, undefined],
+    ["another_tool", { account_id: id }, undefined],
+  ] as const)("resolves the account on replay for %s", (name, receipt, expected) => {
+    const view = interruptedView();
+    view.entries.splice(1, 0, {
+      key: "result", seq: 2, turnId: "turn-1", type: "tool_result", state: "recorded",
+      item: item({ seq: 2, type: "tool_result", name, status: "ok", content: JSON.stringify(receipt) }),
+      receivedAt: 100_500,
+    });
+    const rows = buildTranscript(view, {}, {
+      displayUser: (content) => ({ content }), interruptedLabel: "Interrupted", failedLabel: "Failed",
+    });
+    expect(rows.find((row) => row.type === "run_complete")?.paperAccountId).toBe(expected);
+  });
+});
+
+function emptyThreadView(): ThreadView {
+  return { loaded: false, cursor: 0, entries: [], liveAssistant: null, queued: [] };
+}

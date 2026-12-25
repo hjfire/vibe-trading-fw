@@ -162,8 +162,10 @@ def test_stuck_internal_run_does_not_block_tick_and_terminal_written_by_backgrou
     assert prompt_calls == ["b-other", "b-other"]  # tick 2 fired b-other again
 
 
-def test_async_internal_callable_is_awaited_directly(tmp_path: Path, clean_registry) -> None:
+@pytest.mark.parametrize("paused", [False, True])
+def test_async_internal_callable_is_awaited_directly(paused, tmp_path: Path, clean_registry) -> None:
     store = _store(tmp_path)
+    store.set_research_paused(paused)
     store.upsert(_internal_job("async-job", callable_name="test.async"))
     done = asyncio.Event()
     calls: list[str] = []
@@ -341,9 +343,7 @@ def test_internal_job_deleted_while_running_is_not_resurrected(
         )
         await executor.tick(1500)
         assert await asyncio.to_thread(stuck.started.wait, 5)
-        jobs = store.load()
-        jobs.pop("doomed")
-        store.save(jobs)  # user DELETE while the run is in flight
+        assert store.delete("doomed")  # user DELETE while the run is in flight
         stuck.release.set()
         await _drain(executor)
 
@@ -501,7 +501,7 @@ def test_production_singleton_routes_internal_jobs_through_registry(
     from src.api import scheduled_routes
 
     isolated = ScheduledResearchJobStore(path=tmp_path / "prod_jobs.json")
-    monkeypatch.setattr(scheduled_routes, "_scheduled_research_store", isolated)
+    monkeypatch.setattr("src.scheduled_research.store._default_store_path", lambda: isolated.path)
     monkeypatch.setattr(scheduled_routes, "_scheduled_research_executor", None)
 
     calls: list[str] = []

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from src.utils.json_values import json_scalar as _json_safe
 import json
 import logging
 import math
@@ -172,10 +173,12 @@ def _preferred_source(code: str) -> str:
 
 
 def normalize_crypto_symbol(code: str) -> str:
-    """Normalize USDT spot aliases without changing the requested quote asset."""
+    """Normalize stablecoin spot aliases without changing the requested quote asset."""
     cleaned = code.strip().upper()
-    match = re.fullmatch(r"((?!\d+[-/]?USDT)[A-Z0-9]{2,})[-/]?USDT", cleaned)
-    return f"{match.group(1)}-USDT" if match else code
+    match = re.fullmatch(r"([A-Z0-9]+)[-/]?(USDT|USDC|BUSD)", cleaned)
+    if not match or match.group(1).isdigit():
+        return code
+    return f"{match.group(1)}-{match.group(2)}"
 
 
 def get_loader(source: str):
@@ -251,12 +254,21 @@ def _ca_venue_sibling(code: str) -> str | None:
 
 
 def cap_rows(records: list, max_rows: int) -> list | dict[str, object]:
-    """Bound a per-symbol row list to keep tool payloads within budget."""
+    """Bound a per-symbol row list to keep tool payloads within budget.
+
+    Args:
+        records: Source bars in sequence order.
+        max_rows: Sampling threshold, or zero to return every bar.
+
+    Returns:
+        The full list or a sampled envelope with the two ending source bars.
+    """
     n = len(records)
     if max_rows < 0:
         max_rows = DEFAULT_MAX_ROWS
     if max_rows == 0 or n <= max_rows:
         return records
+    last_rows = records[-2:]
     step = math.ceil(n / max_rows)
     sampled = records[::step]
     if sampled[-1] is not records[-1]:
@@ -268,6 +280,7 @@ def cap_rows(records: list, max_rows: int) -> list | dict[str, object]:
         "policy": f"every-{step}th-row (even stride; last bar pinned)",
         "hint": "narrow the date range, coarsen interval, or set max_rows=0 for all rows",
         "data": sampled,
+        "last_rows": last_rows,
     }
 
 
@@ -315,16 +328,6 @@ def _raw_route(loader_cls: type, source: str, market: str, symbol: str) -> str |
     if price_caliber(source, market, symbol) in _UNADJUSTED_CALIBERS:
         return "native"
     return None
-
-
-def _json_safe(value: Any) -> Any:
-    if hasattr(value, "isoformat"):
-        return value.isoformat()
-    if hasattr(value, "item"):
-        value = value.item()
-    if isinstance(value, float) and not math.isfinite(value):
-        return None
-    return value
 
 
 def _fetch_market_data_direct(
@@ -560,7 +563,13 @@ def _fetch_market_data_direct(
                     partial.pop(symbol)
                 record(rejected, serving_source, "adjustment_unsupported")
             for symbol in attempt_symbols:
-                if symbol not in partial and symbol not in rejected:
+                if market == "crypto" and symbol in partial:
+                    quote = getattr(partial[symbol], "attrs", {}).get("quote_currency")
+                    expected = loader_symbols[symbol].rpartition("-")[2]
+                    if quote and expected in {"USDC", "BUSD", "USDT"} and str(quote).upper() != expected:
+                        partial.pop(symbol)
+                        record([symbol], serving_source, "quote_currency_mismatch")
+                elif symbol not in partial and symbol not in rejected:
                     failure = getattr(loader, "fetch_errors", {}).get(loader_symbols[symbol], "no_data")
                     record([symbol], serving_source, failure)
             if not partial:
@@ -788,7 +797,8 @@ def fetch_market_data(
 
     Returns:
         Per-symbol bars plus ``_provenance`` / ``_unresolved`` /
-        ``_diagnostics`` metadata.
+        ``_diagnostics`` metadata. Sampled symbol values carry the source
+        series' final two bars in a separate ``last_rows`` field.
 
     Raises:
         ValueError: ``adjustment`` is neither ``None`` nor ``"raw"``.

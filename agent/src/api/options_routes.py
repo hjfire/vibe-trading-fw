@@ -7,7 +7,6 @@ the ``alpha_routes.py`` slice pattern.
 Routes (auth via the caller-supplied ``require_auth`` dependency):
 
 - ``POST /options/payoff``  — multi-leg expiry payoff + spot/IV scenario analysis
-- ``POST /options/strategy-compare`` — shared-grid comparison for two to four strategies
 - ``POST /options/volatility-surface``: observed/interpolated IV grid
 - ``POST /options/volatility-surface/diagnostics``: observed-strike model-price checks
 - ``GET  /options/chain``   — US-listed options chain for one expiration (Yahoo)
@@ -42,6 +41,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+
+import numpy as np
 from typing import Annotated, Any, Awaitable, Callable, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
@@ -50,11 +51,12 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from backtest.options_payoff import OptionLeg, _leg_premiums, scenario_grid
+from src.api._compat import _api_host
 from src.quantlib.options import bs_greeks
 from src.quantlib.volatility import diagnose_iv_surface, implied_volatility_surface
 from src.tools.options_chain_tool import OptionsChainTool
-from src.tools.options_payoff_tool import OptionsPayoffTool, _coerce_legs
-from src.tools.options_strategy_compare_tool import OptionsStrategyCompareTool
+from src.tools.options_payoff_tool import OptionsPayoffTool, _coerce_legs, _shared_grid
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +113,7 @@ class PayoffRequest(BaseModel):
 
     legs: list[PayoffLeg] = Field(..., min_length=1, max_length=_MAX_LEGS)
     label: str = "base"
+    baseline_index: int = Field(0, ge=0, strict=True)
     alternatives: list[PayoffAlternative] = Field(default_factory=list, max_length=5)
     entry_spot: float = Field(..., gt=0)
     expiry_days: float = Field(..., ge=0)
@@ -124,37 +127,6 @@ class PayoffRequest(BaseModel):
     spot_max: float | None = Field(None, gt=0)
     spot_points: int = Field(_DEFAULT_SPOT_POINTS, ge=_MIN_SPOT_POINTS, le=_MAX_SPOT_POINTS)
     expiry_spot_values: list[Annotated[float, Field(ge=0, allow_inf_nan=False)]] | None = Field(None, min_length=1, max_length=_MAX_SPOT_POINTS)
-    scenario_iv_values: (
-        list[Annotated[float, Field(gt=0)]] | None
-    ) = Field(None, min_length=1, max_length=_MAX_IV_SCENARIOS)
-
-
-class StrategyDefinition(BaseModel):
-    """One named strategy in a shared-grid comparison."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(..., min_length=1, max_length=64)
-    legs: list[PayoffLeg] = Field(..., min_length=1, max_length=_MAX_LEGS)
-
-
-class StrategyCompareRequest(BaseModel):
-    """POST /options/strategy-compare body, mirrored from the accepted tool schema."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    strategies: list[StrategyDefinition] = Field(..., min_length=2, max_length=4)
-    baseline_index: int = Field(0, ge=0, strict=True)
-    entry_spot: float = Field(..., gt=0)
-    expiry_days: float = Field(..., ge=0)
-    risk_free_rate: float = Field(0.05)
-    volatility: float = Field(0.3, gt=0)
-    multiplier: float = Field(1.0, gt=0)
-    underlying_qty: float = Field(0.0, allow_inf_nan=False)
-    commission_rate: float = Field(0.001, ge=0, lt=1)
-    spot_min: float | None = Field(None, ge=0)
-    spot_max: float | None = Field(None, gt=0)
-    spot_points: int = Field(_DEFAULT_SPOT_POINTS, ge=_MIN_SPOT_POINTS, le=201)
     scenario_iv_values: (
         list[Annotated[float, Field(gt=0)]] | None
     ) = Field(None, min_length=1, max_length=_MAX_IV_SCENARIOS)
@@ -224,29 +196,7 @@ def _tool_params(payload: PayoffRequest) -> dict[str, Any]:
     defaults (chart bounds derived from strikes/spot, the five default IV
     scenarios), exactly as on the MCP surface.
     """
-    params: dict[str, Any] = {
-        "legs": [leg.model_dump(exclude_none=True) for leg in payload.legs],
-        "label": payload.label,
-        "alternatives": [item.model_dump(exclude_none=True) for item in payload.alternatives],
-        "entry_spot": payload.entry_spot,
-        "expiry_days": payload.expiry_days,
-        "risk_free_rate": payload.risk_free_rate,
-        "volatility": payload.volatility,
-        "multiplier": payload.multiplier,
-        "underlying_qty": payload.underlying_qty,
-        "price_as_of": payload.price_as_of,
-        "commission_rate": payload.commission_rate,
-        "spot_points": payload.spot_points,
-    }
-    if payload.expiry_spot_values is not None:
-        params["expiry_spot_values"] = payload.expiry_spot_values
-    if payload.spot_min is not None:
-        params["spot_min"] = payload.spot_min
-    if payload.spot_max is not None:
-        params["spot_max"] = payload.spot_max
-    if payload.scenario_iv_values is not None:
-        params["scenario_iv_values"] = payload.scenario_iv_values
-    return params
+    return payload.model_dump(exclude_none=True)
 
 
 def _portfolio_greeks(payload: PayoffRequest) -> dict[str, float]:
@@ -260,13 +210,18 @@ def _portfolio_greeks(payload: PayoffRequest) -> dict[str, float]:
     """
     legs = _coerce_legs([leg.model_dump(exclude_none=True) for leg in payload.legs])
     time_to_expiry = payload.expiry_days / 365.0
+    return _greeks_at(payload, legs, payload.entry_spot, time_to_expiry)
+
+
+def _greeks_at(payload, legs, spot, years):
+    """Net portfolio sensitivities at one scenario grid point."""
     totals = {key: 0.0 for key in _GREEK_KEYS}
     totals["delta"] = payload.underlying_qty
     for leg in legs:
         greeks = bs_greeks(
-            S=payload.entry_spot,
+            S=spot,
             K=leg.strike,
-            T=time_to_expiry,
+            T=years,
             r=payload.risk_free_rate,
             sigma=payload.volatility,
             option_type=leg.option_type,
@@ -274,6 +229,39 @@ def _portfolio_greeks(payload: PayoffRequest) -> dict[str, float]:
         for key in _GREEK_KEYS:
             totals[key] += leg.qty * greeks[key]
     return {key: round(value * payload.multiplier, 6) for key, value in totals.items()}
+
+
+def _time_surface(payload: PayoffRequest):
+    """Sample a bounded common price/time lattice, keeping every entry fill fixed."""
+    params = _tool_params(payload)
+    names = [payload.label, *(alt.label for alt in payload.alternatives)]
+    labels = {name.strip().casefold() for name in names}
+    if "" in labels or len(labels) != len(names) or payload.baseline_index >= len(names):
+        raise ValueError("Invalid strategy names or baseline")
+    groups = [_coerce_legs(row) for row in [params["legs"], *(alt["legs"] for alt in params["alternatives"])]]
+    spots = _shared_grid({**params, "spot_points": 33}, [leg for group in groups for leg in group]).display
+    if spots[0] < payload.entry_spot < spots[-1]:
+        spots = np.unique(np.append(spots, payload.entry_spot))
+    days = np.linspace(payload.expiry_days, 0, 13) if payload.expiry_days else np.array([0.0])
+    strategies = []
+    for label, legs in zip(names, groups, strict=True):
+        premiums = _leg_premiums(legs, payload.entry_spot, payload.expiry_days / 365,
+                                 payload.risk_free_rate, payload.volatility)
+        fixed = [OptionLeg(leg.option_type, leg.strike, leg.qty, float(premium))
+                 for leg, premium in zip(legs, premiums, strict=True)]
+        pnl, greeks = [], []
+        for remaining in days:
+            years = float(remaining) / 365
+            row = scenario_grid(
+                fixed, spots, np.array([payload.volatility]), entry_spot=payload.entry_spot,
+                time_to_expiry=years, rate=payload.risk_free_rate, entry_iv=payload.volatility,
+                multiplier=payload.multiplier, commission_rate=payload.commission_rate,
+                underlying_qty=payload.underlying_qty,
+            )
+            pnl.append(row[0].round(8).tolist())
+            greeks.append([_greeks_at(payload, fixed, float(spot), years) for spot in spots])
+        strategies.append(dict(label=label, pnl=pnl, greeks=greeks))
+    return dict(days=days.tolist(), spots=spots.tolist(), strategies=strategies)
 
 
 # ---------------------------------------------------------------------------
@@ -298,9 +286,7 @@ def register_options_routes(
     ``sys.modules``. Prefer the explicit form in new call sites.
     """
     if require_auth is None:
-        import sys as _sys
-
-        host = _sys.modules.get("api_server") or _sys.modules.get("agent.api_server")
+        host = _api_host()
         if host is None:  # pragma: no cover — only triggers on weird import setups
             raise RuntimeError(
                 "register_options_routes: api_server module not in sys.modules; "
@@ -315,6 +301,21 @@ def register_options_routes(
     # -----------------------------------------------------------------------
     # POST /options/payoff
     # -----------------------------------------------------------------------
+
+    @app.post("/options/time-surface", dependencies=[Depends(require_auth)])
+    async def options_time_surface(payload: PayoffRequest) -> Response:
+        """Return scenario marks and sensitivities without repricing entry premiums.
+
+        Args:
+            payload: Validated strategy definitions and shared assumptions.
+
+        Returns:
+            A price/time surface per strategy or a sanitized input error.
+        """
+        try:
+            return JSONResponse(await asyncio.to_thread(_time_surface, payload))
+        except (ValueError, TypeError, ArithmeticError):
+            return JSONResponse(status_code=400, content={"error": "invalid_surface_inputs"})
 
     @app.post("/options/payoff", dependencies=[Depends(require_auth)])
     async def options_payoff(payload: PayoffRequest) -> Response:
@@ -335,29 +336,6 @@ def register_options_routes(
             # surface it verbatim as a client error.
             return JSONResponse(status_code=400, content=envelope)
         envelope["greeks"] = _portfolio_greeks(payload)
-        return envelope
-
-    # -----------------------------------------------------------------------
-    # POST /options/strategy-compare
-    # -----------------------------------------------------------------------
-
-    @app.post("/options/strategy-compare", dependencies=[Depends(require_auth)])
-    async def options_strategy_compare(payload: StrategyCompareRequest) -> Response:
-        """Compare named strategies through the same tool as Agent and MCP."""
-        tool = OptionsStrategyCompareTool()
-        try:
-            raw = await asyncio.to_thread(
-                tool.execute, **payload.model_dump(exclude_none=True)
-            )
-            envelope = json.loads(raw)
-        except Exception:  # noqa: BLE001 — never leak a stack frame to clients
-            logger.exception("options strategy comparison failed")
-            return JSONResponse(
-                status_code=502,
-                content={"ok": False, "error": "strategy comparison failed"},
-            )
-        if envelope.get("status") != "ok":
-            return JSONResponse(status_code=400, content=envelope)
         return envelope
 
     # -----------------------------------------------------------------------

@@ -250,18 +250,9 @@ def test_frontend_fetches_are_central_backend_clients():
             continue
         if re.search(r"\bfetch\s*\(", path.read_text()):
             found.add(path.relative_to(ROOT / "frontend/src").as_posix())
-    # Fork domain clients stay outside upstream api.ts to avoid daily sync conflicts;
-    # Help fetches the bundled guide rather than a backend endpoint.
-    assert found == {
-        "lib/api.ts",
-        "lib/apiAuth.ts",
-        "lib/marketApi.ts",
-        "lib/alertsApi.ts",
-        "lib/warehouseApi.ts",
-        "lib/symbolSearch.ts",
-        "lib/udfDatafeed.ts",
-        "pages/Help.tsx",
-    }
+    # All backend clients go through the shared timeout transport; Help fetches
+    # the bundled guide document rather than a backend endpoint.
+    assert found == {"lib/apiTransport.ts", "pages/Help.tsx"}
 
 
 def test_mcp_has_no_private_provider_sdk_acquisition():

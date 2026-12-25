@@ -34,6 +34,16 @@ describe("CustomProviderManager", () => {
     });
   });
 
+  it("can reactivate a saved profile after switching to a built-in provider", async () => {
+    const profile = {id: "custom", label: "Demo", model: "sample", base_url: "https://example.invalid"};
+    apiMock.listCustomProviders.mockResolvedValueOnce({providers: [{...profile, active: true}]});
+    const view = render(<CustomProviderManager activeProvider="custom" />);
+    expect(await screen.findByRole("button", {name: "Active"})).toBeDisabled();
+    apiMock.listCustomProviders.mockResolvedValueOnce({providers: [{...profile, active: false}]});
+    view.rerender(<CustomProviderManager activeProvider="openai" />);
+    expect(await screen.findByRole("button", {name: "Activate"})).toBeEnabled();
+  });
+
   it("requires a successful test before saving", async () => {
     render(<CustomProviderManager />);
 
@@ -91,8 +101,12 @@ describe("CustomProviderManager", () => {
     await waitFor(() => expect(apiMock.activateCustomProvider).toHaveBeenCalledWith("demo"));
   });
 
-  it("shows a provider test failure inside the manager", async () => {
-    apiMock.testCustomProvider.mockRejectedValue(new Error("Provider returned HTTP 404"));
+  it.each([
+    ["Provider returned HTTP 404", "Provider returned HTTP 404"],
+    ["Provider returned HTTP 404 private-detail", "Provider test failed"],
+    ["Provider test failed: https://local.invalid/?token=private-detail", "Provider test failed"],
+  ])("reports provider test failures without exposing diagnostics (%s)", async (failure, expected) => {
+    apiMock.testCustomProvider.mockRejectedValue(new Error(failure));
     render(<CustomProviderManager />);
 
     fireEvent.change(screen.getByRole("textbox", { name: "API Base URL" }), { target: { value: "https://example.com/v1" } });
@@ -100,7 +114,8 @@ describe("CustomProviderManager", () => {
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "synthetic-key" } });
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Provider returned HTTP 404");
+    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("private-detail");
     expect(screen.getByRole("button", { name: "Test connection" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Save tested provider" })).toBeDisabled();
   });

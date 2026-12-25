@@ -1,5 +1,5 @@
 import { waitFor } from "@testing-library/react";
-import { NAVIGATION_GROUPS } from "@/components/layout/navigation";
+import { NAVIGATION_ITEMS } from "@/components/layout/navigation";
 import i18n, { SUPPORTED_LANGUAGES } from "@/i18n";
 
 // Both sides are discovered from disk, never listed here: a hardcoded list is
@@ -46,8 +46,13 @@ function leafValues(obj: Record<string, unknown>, prefix = ""): Record<string, u
 const codes = SUPPORTED_LANGUAGES.map((language) => language.code);
 const enOverlay = leafValues(overlays.en ?? {});
 const enOverlayKeys = Object.keys(enOverlay).sort();
-const navIds = NAVIGATION_GROUPS.flatMap((group) => [...group.items]).map((item) => item.id);
-const upstreamIds = new Set(Object.keys((locales.en?.layout ?? {}) as Record<string, unknown>));
+const navIds = NAVIGATION_ITEMS.map((item) => item.id);
+// `desk` takes its copy from the desk namespace rather than layout.*, so it
+// does not appear under locales.en.layout even though upstream owns it.
+const upstreamIds = new Set([
+  ...Object.keys((locales.en?.layout ?? {}) as Record<string, unknown>),
+  "desk",
+]);
 const forkIds = navIds.filter((id) => !upstreamIds.has(id));
 const FAMILIES = ["layout", "navigation.descriptions", "navigation.instructions"] as const;
 const VAR_RE = /\{\{(\w+)\}\}/g;
