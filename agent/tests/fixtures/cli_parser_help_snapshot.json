@@ -408,6 +408,7 @@
      "office",
      "provider",
      "data",
+     "warehouse",
      "channels",
      "list",
      "show",
@@ -627,6 +628,23 @@
     "type": null
    },
    {
+    "choices": [
+     "warehouse"
+    ],
+    "const": "None",
+    "default": "None",
+    "dest": "data_source",
+    "help": "Panel source: 'warehouse' benches the locally stored bars offline (python -m backtest.warehouse sync fills them); the default fetches from the vendor",
+    "kind": "_StoreAction",
+    "metavar": null,
+    "nargs": null,
+    "option_strings": [
+     "--data-source"
+    ],
+    "required": false,
+    "type": null
+   },
+   {
     "choices": null,
     "const": "None",
     "default": "20",
@@ -790,6 +808,7 @@
      "zoo",
      "universe",
      "period",
+     "data_source",
      "top",
      "horizon",
      "strict",
@@ -902,6 +921,23 @@
    },
    {
     "choices": [
+     "warehouse"
+    ],
+    "const": "None",
+    "default": "None",
+    "dest": "data_source",
+    "help": "Panel source: 'warehouse' compares on the locally stored bars offline; the default fetches from the vendor",
+    "kind": "_StoreAction",
+    "metavar": null,
+    "nargs": null,
+    "option_strings": [
+     "--data-source"
+    ],
+    "required": false,
+    "type": null
+   },
+   {
+    "choices": [
      "ir",
      "ic_mean",
      "ic_positive_ratio",
@@ -940,6 +976,7 @@
      "zoo",
      "universe",
      "period",
+     "data_source",
      "sort"
     ],
     "title": "options"
@@ -8967,5 +9004,40 @@
    }
   ],
   "help": "Check for and install the latest vibe-trading-ai release from PyPI"
+ },
+ "/warehouse": {
+  "arguments": [
+   {
+    "choices": null,
+    "const": "None",
+    "default": "None",
+    "dest": "warehouse_args",
+    "help": "sync | audit | list | sql [... flags]",
+    "kind": "_StoreAction",
+    "metavar": null,
+    "nargs": "...",
+    "option_strings": [],
+    "required": null,
+    "type": null
+   }
+  ],
+  "description": null,
+  "epilog": null,
+  "exclusive": [],
+  "groups": [
+   {
+    "description": null,
+    "dests": [
+     "warehouse_args"
+    ],
+    "title": "positional arguments"
+   },
+   {
+    "description": null,
+    "dests": [],
+    "title": "options"
+   }
+  ],
+  "help": "Local bar warehouse: sync raw bars + factors, audit halts, query stored bars with SQL"
  }
 }
