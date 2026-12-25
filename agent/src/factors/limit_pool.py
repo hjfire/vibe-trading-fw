@@ -11,7 +11,7 @@ This module does not call tushare's ``limit_list_d`` / ``limit_step`` (they
 need points this machine does not have) and makes no claim of numeric parity
 with them. The band ratio comes from ``backtest.engines.china_a._price_limit``
 and the ST override plus ``ROUND_HALF_UP`` tick quantisation are reused, by a
-function-local import, from ``paper_trade.limits_cn_a.heuristic_limit_prices``
+function-local import, from ``paper.matching.limits_cn_a.heuristic_limit_prices``
 so that this module stays light to import.
 """
 
@@ -75,7 +75,7 @@ class LimitPoolTables:
 
 def limit_prices(prev_close: float, symbol: str, is_st: bool = False) -> tuple[float, float]:
     """Limit band for one symbol-day, quantised to the 0.01 tick."""
-    from src.tools.paper_trade.limits_cn_a import heuristic_limit_prices
+    from src.paper.matching.limits_cn_a import heuristic_limit_prices
 
     return heuristic_limit_prices(symbol, float(prev_close), bool(is_st))
 

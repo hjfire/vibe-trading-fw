@@ -32,6 +32,7 @@ import api_server
 from src.alerts.service import AlertService
 from src.alerts.store import AlertStore
 from src.api import alerts_routes
+from src.config.accessor import reset_env_config
 
 _BARS = [
     {"timestamp": i * 86_400_000, "open": c, "high": c + 1, "low": c - 1, "close": c, "volume": 100.0}
@@ -71,15 +72,17 @@ def service(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AlertService:
 def client(service: AlertService, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """A loopback caller with no API key configured."""
     monkeypatch.delenv("API_AUTH_KEY", raising=False)
-    monkeypatch.setattr(api_server, "_API_KEY", "")
+    monkeypatch.delenv("VIBE_TRADING_API_KEY", raising=False)
+    reset_env_config()
     return TestClient(api_server.app, client=("127.0.0.1", 50000))
 
 
 @pytest.fixture
 def authed_client(service: AlertService, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """The same app with a bearer key required, as a deployed server has one."""
-    monkeypatch.delenv("API_AUTH_KEY", raising=False)
-    monkeypatch.setattr(api_server, "_API_KEY", "s3cret-key")
+    monkeypatch.setenv("API_AUTH_KEY", "s3cret-key")
+    monkeypatch.delenv("VIBE_TRADING_API_KEY", raising=False)
+    reset_env_config()
     return TestClient(api_server.app, client=("127.0.0.1", 50000))
 
 
@@ -294,7 +297,7 @@ def test_a_rule_pointed_at_a_missing_target_ref_is_refused_at_the_wire(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A renamed delivery group must fail the create, not the first fire."""
-    monkeypatch.setattr("src.channels.targets.list_delivery_targets", lambda: [])
+    monkeypatch.setattr("src.channels.targets.list_delivery_targets", lambda channels=None: [])
     response = client.post("/alerts/rules", json={**_MARKET_BODY, "targets": ["gone-group"]})
     assert response.status_code == 422
 
@@ -308,7 +311,7 @@ def test_targets_reports_refs_without_raw_chat_ids(
         channel = "telegram"
         target = "-100123456"
 
-    monkeypatch.setattr("src.channels.targets.list_delivery_targets", lambda: [_Target()])
+    monkeypatch.setattr("src.channels.targets.list_delivery_targets", lambda channels=None: [_Target()])
     payload = client.get("/alerts/targets").json()
     assert payload["targets"] == [
         {"ref": "research-group", "label": "研究群", "channel": "telegram"}

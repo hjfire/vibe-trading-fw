@@ -37,6 +37,7 @@ import api_server
 from backtest.warehouse import store
 from backtest.warehouse.layout import manifest_path
 from backtest.warehouse.schema import normalize_bars
+from src.config.accessor import reset_env_config
 
 ENABLE_ENV_VAR = "VIBE_TRADING_WAREHOUSE_ENABLED"
 ROOT_ENV_VAR = "VIBE_TRADING_WAREHOUSE_ROOT"
@@ -85,14 +86,13 @@ def _client() -> TestClient:
 @pytest.fixture(autouse=True)
 def _dev_mode_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("API_AUTH_KEY", raising=False)
-    monkeypatch.setattr(api_server, "_API_KEY", "")
+    monkeypatch.delenv("VIBE_TRADING_API_KEY", raising=False)
+    reset_env_config()
 
 
 @pytest.fixture
 def wh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A populated store, with the config layer pointed at it."""
-    from src.config.accessor import reset_env_config
-
     root = tmp_path / "wh"
     monkeypatch.setenv(ROOT_ENV_VAR, str(root))
     monkeypatch.delenv(ENABLE_ENV_VAR, raising=False)
@@ -422,7 +422,9 @@ def test_every_warehouse_route_declares_require_auth() -> None:
 
 def test_route_requires_auth_for_remote_client(wh: Path, monkeypatch) -> None:
     """Local disk layout is not secret, but the API surface is uniform."""
-    monkeypatch.setattr(api_server, "_API_KEY", "server-secret")
+    monkeypatch.setenv("API_AUTH_KEY", "server-secret")
+    monkeypatch.delenv("VIBE_TRADING_API_KEY", raising=False)
+    reset_env_config()
     remote = TestClient(api_server.app, client=("203.0.113.9", 51000))
 
     assert remote.get("/api/warehouse/status").status_code == 401

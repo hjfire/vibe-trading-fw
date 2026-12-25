@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient
 
 import api_server
 from src import symbol_roster
+from src.config.accessor import reset_env_config
 
 _ROW: dict[str, Any] = {"symbol": "600519.SH", "name": "贵州茅台", "market": "SH", "type": "equity"}
 
@@ -37,7 +38,8 @@ def _client() -> TestClient:
 @pytest.fixture(autouse=True)
 def _dev_mode_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("API_AUTH_KEY", raising=False)
-    monkeypatch.setattr(api_server, "_API_KEY", "")
+    monkeypatch.delenv("VIBE_TRADING_API_KEY", raising=False)
+    reset_env_config()
 
 
 @pytest.fixture
@@ -175,7 +177,9 @@ def test_out_of_range_params_are_rejected_before_any_work(
 
 def test_route_requires_auth_for_remote_client(monkeypatch: pytest.MonkeyPatch) -> None:
     """The roster is not secret, but the API surface is uniform."""
-    monkeypatch.setattr(api_server, "_API_KEY", "server-secret")
+    monkeypatch.setenv("API_AUTH_KEY", "server-secret")
+    monkeypatch.delenv("VIBE_TRADING_API_KEY", raising=False)
+    reset_env_config()
     remote = TestClient(api_server.app, client=("203.0.113.9", 51000))
 
     assert remote.get("/market/symbols", params={"q": "600"}).status_code == 401

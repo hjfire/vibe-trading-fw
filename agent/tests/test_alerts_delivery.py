@@ -144,7 +144,7 @@ def test_registered_refs_are_preferred_over_an_inline_pair(
 ) -> None:
     monkeypatch.setattr(
         "src.channels.targets.list_delivery_targets",
-        lambda: [_Target("research-group", "研究群", "telegram", "-1001")],
+        lambda channels=None: [_Target("research-group", "研究群", "telegram", "-1001")],
     )
     rule = _rule(targets=["research-group"], channel="telegram", target="-9999")
     addresses = resolve_addresses(rule)
@@ -155,7 +155,7 @@ def test_registered_refs_are_preferred_over_an_inline_pair(
 
 def test_an_unresolvable_ref_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
     """A renamed group must not quietly become "this rule stopped notifying"."""
-    monkeypatch.setattr("src.channels.targets.list_delivery_targets", lambda: [])
+    monkeypatch.setattr("src.channels.targets.list_delivery_targets", lambda channels=None: [])
     with pytest.raises(ValueError, match="delivery target"):
         resolve_addresses(_rule(targets=["gone-group"]))
 
@@ -283,7 +283,7 @@ def test_an_accepted_send_returns_the_provider_message_id(
 ) -> None:
     monkeypatch.setattr(
         "src.channels.targets.list_delivery_targets",
-        lambda: [_Target("research-group", "研究群", "telegram", "-1001")],
+        lambda channels=None: [_Target("research-group", "研究群", "telegram", "-1001")],
     )
     channel = _Channel("telegram", message_id="42")
     manager["manager"] = _Manager({"telegram": channel})
@@ -306,7 +306,7 @@ def test_one_dead_address_does_not_block_a_live_one(
     """
     monkeypatch.setattr(
         "src.channels.targets.list_delivery_targets",
-        lambda: [
+        lambda channels=None: [
             _Target("ops-group", "运维群", "telegram", "-1001"),
             _Target("research-group", "研究群", "slack", "C123"),
         ],

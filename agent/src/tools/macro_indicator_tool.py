@@ -214,6 +214,9 @@ class ReadMacroIndicatorsTool(BaseTool):
     """Report cached macro indicators and the regime computed from them."""
 
     name = "read_macro_indicators"
+    catalog_summary = (
+        "Read cached macro indicators and their regime; call fetch_macro_indicator first when the cache is empty."
+    )
     description = (
         "Read locally cached macro-economic indicator series (iFinD EDB) and the "
         "EXPANSION / NEUTRAL / CONTRACTION regime computed from them. Costs "
@@ -337,6 +340,10 @@ class FetchMacroIndicatorTool(BaseTool):
     """Fetch one macro indicator from iFinD EDB into the local cache."""
 
     name = "fetch_macro_indicator"
+    catalog_summary = (
+        "Fetch one macro indicator from iFinD EDB into the local cache, spending one request; "
+        "read with read_macro_indicators."
+    )
     description = (
         "Query iFinD's macro/industry indicator database (get_edb_data) and cache "
         "the reply locally. SPENDS ONE REQUEST from a finite quota (the free tier "

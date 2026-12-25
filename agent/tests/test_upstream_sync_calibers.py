@@ -307,12 +307,14 @@ def test_a_refused_window_is_not_relabeled(code: str, monkeypatch) -> None:
 def test_companion_fetch_failure_degrades_loudly_and_stays_additive(monkeypatch, caplog) -> None:
     """Loader-level seat: the real #1541 branch, fed with committed bars, companion
     forced to fail. Three things at once — no attrs written, additive caliber out the
-    door, and a warning attributed to the akshare loader's own logger. Any one alone is
+    door, and a warning from the loader helper that actually serves additive bars
+    (`backtest.loaders.additive_conversion`). Any one alone is
     satisfiable by accident; upstream's sibling case
     (`test_additive_conversion.py:283 test_akshare_raw_failure_serves_additive`) checks
     none of the three, only the close passthrough on a synthetic `_two_action_series()`."""
     import logging
 
+    from backtest.loaders import additive_conversion as conv
     from backtest.loaders import akshare_loader as mod
 
     _raw, additive = _fixture_pair("600519.SH")
@@ -324,20 +326,21 @@ def test_companion_fetch_failure_degrades_loudly_and_stays_additive(monkeypatch,
         return additive.copy()
 
     monkeypatch.setattr(mod, "cached_loader_fetch", fake_cached)
-    with caplog.at_level(logging.WARNING, logger="backtest.loaders.akshare_loader"):
+    with caplog.at_level(logging.WARNING, logger=conv.__name__):
         out = mod.DataLoader().fetch(["600519.SH"], start, end)
     frame = out["600519.SH"]
     assert frame is not None and not frame.empty
     assert "adjustment" not in frame.attrs
     assert registry.frame_caliber(frame, "akshare", "a_share", "600519.SH") == "split_dividend_additive"
-    assert any(r.name == mod.logger.name and r.levelno >= logging.WARNING for r in caplog.records), (
+    assert any(r.name == conv.__name__ and r.levelno >= logging.WARNING for r in caplog.records), (
         f"the degrade path went silent: {caplog.text!r}")
     # The two faces are deliberately different kinds of pin. The line above is the SEMANTIC
-    # one (a WARNING-level record attributed to this loader's own logger). This one is a
-    # TEXT needle into upstream's wording (`akshare_loader.py:362-366`): if upstream rewords
+    # one (a WARNING-level record attributed to the serving helper's logger). This one is a
+    # TEXT needle into upstream's wording (`additive_conversion.py:221-230`): if upstream rewords
     # the message this case goes RED, which is the right failure direction (a false alarm,
     # never a false green) — "not silent" includes saying so in words. Do not "fix" a red
     # here by relaxing it to the level-only check; re-pin the new wording.
+    assert "raw companion fetch failed" in caplog.text, caplog.text
     assert "serving additive" in caplog.text, caplog.text
 
 

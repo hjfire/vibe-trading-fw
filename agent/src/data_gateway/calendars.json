@@ -124,6 +124,10 @@
     "fmp": {"intraday": false},
     "gildata": {"intraday": false},
     "pykrx": {"intraday": false},
-    "b3_cotahist": {"intraday": false}
+    "b3_cotahist": {"intraday": false},
+    "warehouse": {
+      "intraday": false,
+      "evidence": "local bar-store reader: returns stored partitions verbatim and does not label intraday bars through label_intraday_bars; warehouse sync is documented daily-only ('Bar interval (daily for now)'), so it declares no intraday clock"
+    }
   }
 }

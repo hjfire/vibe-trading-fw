@@ -95,32 +95,8 @@ def _chip_metrics_symbol(
     if not valid.any():
         return out
 
-    steps = np.ones(n_rows, dtype=np.int64)
-    firsts = np.zeros(n_rows, dtype=np.int64)
-    lasts = np.zeros(n_rows, dtype=np.int64)
-    for t in np.flatnonzero(valid):
-        span = float(high[t]) - float(low[t])
-        step = 1
-        if span / tick > max_bins_per_day:
-            step = int(math.ceil(span / max_bins_per_day / tick))
-        steps[t] = step
-        width = step * tick
-        first = int(math.floor(float(low[t]) / width - _EPS))
-        last = int(math.ceil(float(high[t]) / width - _EPS)) - 1
-        firsts[t] = first
-        lasts[t] = max(last, first)
-
-    valid_days = np.flatnonzero(valid)
-    k_min = int((firsts[valid_days] * steps[valid_days]).min())
-    k_max = int((lasts[valid_days] * steps[valid_days] + steps[valid_days] - 1).max())
-    size = k_max - k_min + 1
-    if size > max_span_bins:
-        raise ValueError(
-            f"chip ladder for {label!r} spans {size} cent bins "
-            f"(> max_span_bins={max_span_bins})"
-        )
-
-    weights = np.zeros(size, dtype=np.float64)
+    weights: np.ndarray | None = None
+    k_min = 0
     mass_state = 0.0
     mean_state = 0.0
     concentration = np.full(n_rows, np.nan)
@@ -134,19 +110,57 @@ def _chip_metrics_symbol(
         c = float(close[t])
         u = min(max(float(turnover_rate[t]) / 100.0, 0.0), 1.0)
         mode = min(max((h + l + c) / 3.0, l), h)
-        step = int(steps[t])
+        step = 1
+        if (h - l) / tick > max_bins_per_day:
+            step = int(math.ceil((h - l) / max_bins_per_day / tick))
         width = step * tick
+        first = int(math.floor(l / width - _EPS))
+        last = max(int(math.ceil(h / width - _EPS)) - 1, first)
+        day_min = first * step
+        day_max = last * step + step - 1
+        day_span = day_max - day_min + 1
 
-        weights *= 1.0 - u
+        if weights is None or u == 1.0:
+            # turnover >= 100% zeroes the carried weights exactly; dropping the old
+            # ladder keeps dead bins out of the span cap and allocation causal.
+            if day_span > max_span_bins:
+                raise ValueError(
+                    f"chip ladder for {label!r} spans {day_span} cent bins "
+                    f"(> max_span_bins={max_span_bins})"
+                )
+            weights = np.zeros(day_span, dtype=np.float64)
+            k_min = day_min
+        else:
+            weights *= 1.0 - u
+            new_min = min(k_min, day_min)
+            new_max = max(k_min + len(weights) - 1, day_max)
+            new_size = new_max - new_min + 1
+            if new_size > max_span_bins:
+                raise ValueError(
+                    f"chip ladder for {label!r} spans {new_size} cent bins "
+                    f"(> max_span_bins={max_span_bins})"
+                )
+            if new_min != k_min or new_max != k_min + len(weights) - 1:
+                grown = np.zeros(new_size, dtype=np.float64)
+                offset = k_min - new_min
+                grown[offset : offset + len(weights)] = weights
+                weights = grown
+                k_min = new_min
+
         mass_state = (1.0 - u) * mass_state + u
         mean_state = (1.0 - u) * mean_state + u * ((l + h + mode) / 3.0)
 
-        bins = np.arange(int(firsts[t]), int(lasts[t]) + 1)
+        bins = np.arange(first, last + 1)
         left = bins * width
         right = left + width
         mass = triangular_cdf(right, l, mode, h) - triangular_cdf(left, l, mode, h)
         mass = np.clip(mass, 0.0, None)
-        mass = mass / mass.sum()
+        total = float(mass.sum())
+        if total > 0.0:
+            mass = mass / total
+        else:
+            mass = np.zeros(len(bins), dtype=np.float64)
+            mass[int(np.argmin(np.abs((left + right) / 2.0 - mode)))] = 1.0
         if step == 1:
             weights[bins - k_min] += u * mass
         else:
@@ -163,6 +177,7 @@ def _chip_metrics_symbol(
         if avg_cost > 0.0:
             out["cost_deviation"][t] = (c - avg_cost) / avg_cost
 
+        size = len(weights)
         position = c / tick
         key = int(math.floor(position + _EPS))
         index = key - k_min
@@ -220,8 +235,9 @@ def chip_metrics(
         tick: Price-bin width in yuan; 0.01 means absolute cents.
         coverage: Central coverage of the concentration quantiles (0.90).
         max_bins_per_day: Coarsen a day's ladder to at most this many bins.
-        max_span_bins: Hard cap on a symbol's total cent ladder; raising is
+        max_span_bins: Hard cap on a symbol's live cent ladder; raising is
             deliberate — silently coarsening would destroy the absolute keys.
+            A 100% turnover day wipes the prior state and releases its bins.
 
     Returns:
         ``metric -> wide DataFrame`` with the keys in :data:`METRICS`.
