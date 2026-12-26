@@ -74,6 +74,8 @@
 </p>
 
 ## 📰 Noticias
+- **2026-12-26** 📊 **24 novedades en análisis de empresas y pruebas de estrategias.** Compara empresas del mismo sector, sigue los cambios en previsiones e informes anuales, verifica citas y revisa tu tesis al ver cómo afectan los resultados y los supuestos a la valoración. Las pruebas históricas permiten ajustar el peso de cada posición según el descuento sobre el valor estimado. Reproduce estrategias publicadas y evalúa nuevos factores con los componentes de los índices y los datos macroeconómicos disponibles en cada fecha. Compara versiones en pruebas históricas, fuera de muestra y en operaciones simuladas. Revisa lagunas de precios, uso de datos futuros, efectos de la fecha inicial y del capital, decisiones y ejecuciones, e informes exportados. También puedes comparar un analista de IA con un equipo, evaluar pronósticos, configurar alertas, programar análisis y seguir posiciones. [Ver 10 novedades de análisis empresarial y 14 de investigación cuantitativa](guides/research-2026-12-26.md).
+
 - **2026-12-25** 🔎 **Pregunta por un precio desde el gráfico.** Abre el **Espacio de análisis** desde el chat, elige una posición y marca un cierre diario o un intervalo para preparar una pregunta. Arrastra los paneles para verlos en paralelo y ajusta el ancho del espacio. Si vuelves al chat antes de recargar la página, recuperarás la selección y las evidencias.
   - **Mercados y noticias.** La portada muestra las velas diarias de los índices junto a los tres titulares más recientes. El globo abre los horarios de negociación, las noticias por empresa y los documentos presentados ante la SEC. En **Noticias de mercado** puedes leer el resumen y abrir la fuente original.
   - **Voz.** En la web y en la aplicación de escritorio, activa **Escuchar noticias** en Ajustes → Pulso del mercado. La voz del sistema lee los tres últimos titulares y los que van llegando. La lectura está desactivada por defecto. Con [Whisper en el servidor de la API](guides/cli-and-api.md#voice-input-in-chat-and-the-research-workspace) también puedes dictar borradores o buscar gráficos por voz.
@@ -85,14 +87,14 @@
   - **Operaciones y cuentas.** Filtra las ejecuciones por motivo, símbolo y sentido y exporta todas las coincidencias. Reproduce el valor de la cuenta simulada y sus caídas a 1×, 2× o 4×. Busca posiciones por cuenta o divisa y despliega el diario para comprobar los identificadores completos de origen y versión.
   - **Ajustes y archivos.** Busca un ajuste por nombre, consulta los adjuntos en cola e identifica los informes exportados por símbolo y versión.
 
+<details>
+<summary>Noticias anteriores</summary>
+
 - **2026-12-23** 🔎 **Recupera un análisis aunque hayas olvidado el título del chat.** Busca en los mensajes desde la barra lateral o con Ctrl+K (⌘K en Mac). En una conversación larga, abre **Ir a una pregunta** junto al selector de modelo, escribe una palabra clave y pulsa Intro para saltar a la coincidencia más reciente.
   - **Cierres diarios en el chat.** Cuando la serie diaria está completa y verificada, el gráfico indica la fuente, las fechas y los precios de cierre inicial y final. Excluye el periodo de preparación de los indicadores y los datos posteriores a la fecha final.
   - **Backtests e informes.** Puedes ver cuántos instrumentos ya tienen datos y cuándo cambia la fuente. Los informes distinguen el periodo de entrada, el de evaluación y las fechas reales de la curva de capital. Lee la versión elegida en Markdown o abre el PDF en otra pestaña.
   - **Operaciones simuladas.** El precio de ejecución incluye la divisa del instrumento aunque difiera de la de la cuenta. Despliega el historial para ver la caída diaria desde el máximo anterior, ajustada por depósitos y retiradas. Un guion indica que falta el dato.
   - **Configuración del modelo y CLI.** El selector comprueba la configuración sin enviar una consulta al modelo. La CLI distingue errores de autenticación, límites de solicitudes y saldo agotado sin mostrar la respuesta original del proveedor.
-
-<details>
-<summary>Noticias anteriores</summary>
 
 - **2026-12-22** 🧭 **Sigue el backtest en el chat y ve directamente a los resultados.** El chat destaca la fase actual del backtest (validación de la configuración, simulación o recopilación de resultados) en los 11 idiomas disponibles. Si la respuesta tiene al menos tres encabezados, abre el índice para ir a una sección como los costes de negociación o la caída máxima.
   - **Espacio de análisis.** Los informes, la comparación de estrategias, la cartera y los análisis programados tienen ilustraciones propias cuando aún no hay datos. Si cancelas una solicitud mientras se inicia el modelo, puedes volver a preguntar de inmediato en el mismo chat.
@@ -913,6 +915,8 @@ Gracias por los informes, las reproducciones y las correcciones.
 </a>
 
 ## Aviso legal
+
+**Vibe-Trading nunca ha emitido un token ni lo hará.** No respaldamos ningún token que use nuestro nombre o logotipo, aunque su página incluya un enlace a este repositorio.
 
 Vibe-Trading es software de investigación y trading. No constituye asesoría de inversión, no custodia fondos y no opera ningún centro de ejecución. El trading a través de un canal de broker que tú autorizas explícitamente (por ejemplo, Robinhood Agentic Trading) ocurre únicamente dentro de los límites que tú estableces y que puedes detener en cualquier momento. Esta capacidad de trading a través de broker es experimental y no ha sido verificada por nosotros frente a una cuenta de broker real — utilízala bajo tu propio riesgo. El rendimiento pasado no garantiza resultados futuros.
 
