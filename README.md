@@ -81,7 +81,24 @@
 </p>
 
 ## 📰 News
+
+- **2026-12-28** 🧠 **Quantamental Research — From Investment Ideas to Testable Strategies.** 26 updates to quantitative research and paper trading. Combine qualitative insights with quantitative evidence. Turn investment theses into trading rules, test them against historical data, and bring the results back to challenge your original assumptions.
+  - **Connect fundamental and quantitative research.** Turn financial statements, earnings calls, analyst expectations and corporate events into testable signals. Start with an investment thesis or a quantitative anomaly, investigate competing explanations and refine your conclusions as new evidence arrives.
+  - **Build and test strategies in natural language.** Describe your investment logic, edit the generated rules and inspect why each stock was selected. Build historical stock universes, rank securities across multiple factors and test strategies using only information available at the time.
+  - **Discover factors and train predictive models.** Generate and evaluate factor expressions within a research budget, identify redundant signals, reuse previous experiments and compare model versions. Explain individual predictions, monitor model drift and schedule rolling retraining.
+  - **Move from backtesting to paper trading.** Carry the same strategy version into supported paper trading workflows. Run multiple strategies against shared capital, net overlapping orders, simulate execution constraints and reconcile positions, cash, fees and returns.
+  - **Learn from discrepancies.** Trace the first divergence between backtests and simulated execution, replay orders and partial fills, and revisit the evidence behind your original investment decisions. [Explore all 26 updates](guides/portfolio-2026-12-27.md#quantamental-research).
+
+- **2026-12-27** 🔍 **23 updates to fundamental investment research.** Your Agent can now follow a company across earnings seasons, challenge your investment thesis and show what would change your valuation.
+  - **Research across documents.** Ask the same questions across quarterly reports and earnings calls, compare management guidance with analyst expectations and actual results, and trace each answer back to the original passage.
+  - **Challenge your thesis.** Start from an investment idea or a financial anomaly. Compare competing explanations, identify the next test that could distinguish them, and revisit only the conclusions affected by new evidence.
+  - **Understand what the market expects.** Reverse-engineer the revenue growth, gross margin or capital expenditure assumptions implied by today's stock price. Update your financial workbook with new results and roll forecasts forward four quarters.
+  - **Keep research up to date.** Track disclosure revisions, insider transactions, customers and suppliers. Ask your Agent about selected chart ranges or table cells, and set conditional alerts for developments that warrant another look. [Explore all 23 updates](guides/portfolio-2026-12-27.md).
+
 - **2026-12-26** 📊 **24 updates to company research and strategy testing.** Compare peers, track revisions to earnings guidance and annual reports, check citations and revisit your thesis as new financials or assumptions change a valuation. Backtests can size positions by the discount to estimated value. Use historical index membership and economic data available at the time to reproduce published strategies and test new factors. Compare strategy versions across backtests, out-of-sample tests and paper trading. Check for missing prices and look-ahead bias, vary start dates and capital, trace decisions to fills and verify exported reports. You can also compare one AI analyst with a team, score event forecasts, set price alerts, schedule research and track holdings. [Explore 10 company research and 14 quantitative research updates](guides/research-2026-12-26.md).
+
+<details>
+<summary>Earlier news</summary>
 
 - **2026-12-25** 🔎 **Ask about a price without leaving the chart.** Switch from Chat to **Research workspace**, open a holding and select a daily close or a date range to draft a question. Drag panels side by side and resize the workspace. Switch back to a chat to recover its chart selection and evidence until you reload the page.
   - **Markets and news.** The home page pairs daily index candles with the three latest headlines. Open the globe for market hours, company news and SEC filings. Select **Market news** in the sidebar to read a summary and open the original article.
@@ -93,9 +110,6 @@
   - **Research and options.** Explore the strongest positive or negative correlations. In Desk, see which required steps are still open and how many attempts were made. In Options Lab, choose a spot price and implied volatility to inspect the pre-expiry P&L and the difference from the baseline strategy.
   - **Trades and accounts.** Filter backtest fills by reason, symbol and side, then export all matches. Replay recorded paper account values and drawdowns at 1×, 2× or 4×. Search holdings by account or currency and expand a journal to verify its full source and version IDs.
   - **Settings and files.** Jump to a setting by name, check attachment names in queued messages and identify exported reports by symbol and version.
-
-<details>
-<summary>Earlier news</summary>
 
 - **2026-12-23** 🔎 **Find a previous answer even if you forgot the chat title.** Search message text from the sidebar or press Ctrl+K (⌘K on Mac). In a long chat, open **Jump to a question** beside the model picker, type a keyword and press Enter to go to the most recent matching question.
   - **Daily prices in chat.** When a lookup returns a complete, verified daily series, the chart shows the source, dates and first and last closing prices. It leaves out warm-up data and prices after the requested end date.
