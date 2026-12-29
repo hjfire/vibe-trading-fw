@@ -104,6 +104,13 @@ def quotes(**kw):
     }
 
 
+def paper_quotes(**kw):
+    rows = quotes(**kw)
+    frame = pd.DataFrame(rows["AAPL.US"]).set_index("trade_date")
+    frame.attrs["adjustment"] = "raw"
+    return {"AAPL.US": frame, "_provenance": rows["_provenance"]}
+
+
 @pytest.mark.parametrize("missing", [False, True])
 def test_currency_and_coverage(monkeypatch, missing):
     def invalid(**kw):
@@ -130,6 +137,10 @@ def test_daily_engine_paper_feedback_and_tamper(store, project, monkeypatch):
     a, b = evidence["backtest"], evidence["replay"]
     assert a["version"] == b["version"] and a["end"] < b["start"]
     assert a["fills"] and b["fills"]
+    from src.paper import service as paper_service
+    from src.paper.prices import Prices
+
+    monkeypatch.setattr(paper_service, "Prices", lambda ledger: Prices(ledger, paper_quotes))
     account = write(
         PaperAction(
             action="create",
