@@ -32,7 +32,7 @@ it("preserves a declared local excerpt on correction without a file link", async
   await i18n.changeLanguage("en");
   const begin = vi.fn();
   const passage = { status: "final", revision: "s1", source_file: "/local/call.txt", reader_check: "provided_excerpt" };
-  const current = { revision: "note_x_r1", schema: "call-stream/v1",
+  const current = { revision: "note_x_r1", schema: "call-stream/v1", created_at: "2026-12-27",
     document: { input: { event: "call" }, result: { history: [passage], rows: [passage] } } } as DocumentRow;
   render(<ExtensionResult current={current} history={[]} idea={{ instruments: ["MSFT.US"] } as ProjectIdea}
     begin={begin} select={vi.fn()} />);

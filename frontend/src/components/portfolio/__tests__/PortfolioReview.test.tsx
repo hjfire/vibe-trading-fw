@@ -35,7 +35,7 @@ const response = {
         feasible: false,
         violations: ["no_sell"],
       },
-      { plan: "cash_only", stress: -6, feasible: true },
+      { plan: "cash_only", stress: -6, feasible: true, violations: [] },
     ],
   },
 };

@@ -8,7 +8,7 @@ import { Inputs } from "../../portfolio/Inputs";
 
 const idea = { idea_id: "idea_a", kind: "strategy", instruments: ["AAPL.US"] } as ProjectIdea;
 function result(schema: string, data: object) {
-  const current = { revision: "r", idea_id: "idea_a", schema, document: { result: data } } as DocumentRow;
+  const current = { revision: "r", idea_id: "idea_a", schema, created_at: "2026-12-27", document: { result: data } } as DocumentRow;
   render(<MemoryRouter><PanelResult current={current} idea={idea} history={[]} begin={vi.fn()} select={vi.fn()} /></MemoryRouter>);
 }
 
@@ -39,9 +39,9 @@ it("only offers panels with SPY for a historical replay missing the US calendar"
   await i18n.changeLanguage("en");
   const change = vi.fn();
   const history = [
-    { revision: "trial", schema: "panel-trial/v1", document: {result: {panel:"original"}} },
-    { revision: "original", schema: "history-panel/v1", document: {result: {symbols:["AAPL.US"]}} },
-    { revision: "calendar", schema: "history-panel/v1", document: {result: {symbols:["SPY.US"],start:"2025-01-02",end:"2025-03-31"}} },
+    { revision: "trial", schema: "panel-trial/v1", created_at: "2026-12-27", document: {result: {panel:"original"}} },
+    { revision: "original", schema: "history-panel/v1", created_at: "2026-12-27", document: {result: {symbols:["AAPL.US"]}} },
+    { revision: "calendar", schema: "history-panel/v1", created_at: "2026-12-27", document: {result: {symbols:["SPY.US"],start:"2025-01-02",end:"2025-03-31"}} },
   ] as DocumentRow[];
   const form = {mode:"replay",trial:"trial"};
   render(<PanelEditor history={history} idea={idea} form={form} change={change} fail={vi.fn()} mode="panelPaper" />);

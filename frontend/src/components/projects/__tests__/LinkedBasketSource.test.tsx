@@ -7,7 +7,7 @@ import { Experiment } from "../Experiment";
 import type { DocumentRow } from "../researchInputs";
 
 const idea = {idea_id:"idea_a",kind:"strategy"} as ProjectIdea;
-const basket = {revision:"note_basket_r1",schema:"basket-replay/v1",idea_id:idea.idea_id,
+const basket = {revision:"note_basket_r1",schema:"basket-replay/v1",idea_id:idea.idea_id,created_at:"2026-12-27",
   document:{input:{rules:[{revision:"note_a_r1",rank_by:"close"},{revision:"note_b_r1",rank_by:"volume"}]},
     result:{through:"2026-03-31"}}} as DocumentRow;
 
