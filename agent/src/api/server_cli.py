@@ -6,7 +6,6 @@ from fastapi import FastAPI
 from src.api.security import (
     _is_loopback_bind_host, _configured_api_key, install_access_log_redaction_filter,
 )
-from src.config.accessor import get_env_value
 
 
 def serve(app: FastAPI, argv: list[str] | None, *, repo_root: Path) -> int:
@@ -16,6 +15,7 @@ def serve(app: FastAPI, argv: list[str] | None, *, repo_root: Path) -> int:
     import sys
     import uvicorn
     from src.api.spa import SPAStaticFiles
+    from src.config.accessor import get_env_value
 
     parser = argparse.ArgumentParser(description="Vibe-Trading Server")
     parser.add_argument("--port", type=int, default=8000, help="Listen port (default 8000)")
