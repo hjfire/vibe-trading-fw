@@ -32,59 +32,66 @@ Module map
 
 from __future__ import annotations
 
-from src.alerts.conditions import (
-    ConditionResult,
-    EvalContext,
-    SeriesBundle,
-    evaluate_condition,
-    resolve_series,
-)
-from src.alerts.delivery import (
-    DeliveryError,
-    render_alert_message,
-    resolve_addresses,
-    send_alert_text,
-)
-from src.alerts.engine import (
-    ACTION_COOLING,
-    ACTION_ERROR,
-    ACTION_NOTIFY_FIRING,
-    ACTION_NOTIFY_RESOLVED,
-    ACTION_PENDING,
-    ACTION_SUPPRESSED,
-    AlertDecision,
-    RuleState,
-    advance_rule,
-    decide_incident_actions,
-    find_inhibitor,
-    make_incident,
-)
-from src.alerts.inbox import (
-    InboundAlert,
-    InboundAlertError,
-    canonical_symbol,
-    normalize_alert_event,
-    secret_matches,
-    secret_sha256,
-)
-from src.alerts.models import (
-    AlertIncident,
-    AlertRule,
-    AlertState,
-    Severity,
-    parse_duration_ms,
-    validate_condition,
-    validate_rule,
-    validate_rule_id,
-)
-from src.alerts.poller import AlertPoller
-from src.alerts.sessions import (
-    market_open,
-    subject_market,
-    symbol_market_is_open,
-)
-from src.alerts.service import AlertService, TickReport
-from src.alerts.store import AlertStore, CorruptAlertStoreError
+import importlib
+
+_EXPORTS = {
+    "ConditionResult": "src.alerts.conditions",
+    "EvalContext": "src.alerts.conditions",
+    "SeriesBundle": "src.alerts.conditions",
+    "evaluate_condition": "src.alerts.conditions",
+    "resolve_series": "src.alerts.conditions",
+    "DeliveryError": "src.alerts.delivery",
+    "render_alert_message": "src.alerts.delivery",
+    "resolve_addresses": "src.alerts.delivery",
+    "send_alert_text": "src.alerts.delivery",
+    "ACTION_COOLING": "src.alerts.engine",
+    "ACTION_ERROR": "src.alerts.engine",
+    "ACTION_NOTIFY_FIRING": "src.alerts.engine",
+    "ACTION_NOTIFY_RESOLVED": "src.alerts.engine",
+    "ACTION_PENDING": "src.alerts.engine",
+    "ACTION_SUPPRESSED": "src.alerts.engine",
+    "AlertDecision": "src.alerts.engine",
+    "RuleState": "src.alerts.engine",
+    "advance_rule": "src.alerts.engine",
+    "decide_incident_actions": "src.alerts.engine",
+    "find_inhibitor": "src.alerts.engine",
+    "make_incident": "src.alerts.engine",
+    "InboundAlert": "src.alerts.inbox",
+    "InboundAlertError": "src.alerts.inbox",
+    "canonical_symbol": "src.alerts.inbox",
+    "normalize_alert_event": "src.alerts.inbox",
+    "secret_matches": "src.alerts.inbox",
+    "secret_sha256": "src.alerts.inbox",
+    "AlertIncident": "src.alerts.models",
+    "AlertRule": "src.alerts.models",
+    "AlertState": "src.alerts.models",
+    "Severity": "src.alerts.models",
+    "parse_duration_ms": "src.alerts.models",
+    "validate_condition": "src.alerts.models",
+    "validate_rule": "src.alerts.models",
+    "validate_rule_id": "src.alerts.models",
+    "AlertPoller": "src.alerts.poller",
+    "market_open": "src.alerts.sessions",
+    "subject_market": "src.alerts.sessions",
+    "symbol_market_is_open": "src.alerts.sessions",
+    "AlertService": "src.alerts.service",
+    "TickReport": "src.alerts.service",
+    "AlertStore": "src.alerts.store",
+    "CorruptAlertStoreError": "src.alerts.store",
+}
+
+
+def __getattr__(name: str):
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(importlib.import_module(module_name), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
 
 __all__ = [
     "ACTION_COOLING",

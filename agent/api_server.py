@@ -259,6 +259,12 @@ def _register_analysis_routes(app: FastAPI) -> None:
     from src.api.shannon_routes import register_shannon_routes
     register_shannon_routes(app, require_auth)
 
+    from src.api.local_routes import register_local_routes
+    register_local_routes(app)
+
+
+import sys as _sys_mod
+_sys_mod.modules.setdefault("api_server", _sys_mod.modules[__name__])
 
 app = FastAPI(
     title="Vibe-Trading API",
@@ -307,8 +313,6 @@ app.middleware("http")(_apply_security_headers)
 
 
 # Route registration + re-exports
-import sys as _sys_mod
-_sys_mod.modules.setdefault("api_server", _sys_mod.modules[__name__])
 
 # --- Sessions ---
 from src.api.sessions_routes import register_sessions_routes  # noqa: E402
@@ -358,14 +362,6 @@ from src.api.live_routes import (  # noqa: F401, E402
 from src.data_gateway.api import register_gateway_routes  # noqa: E402
 register_gateway_routes(app, require_auth, include_history=not _desktop)
 
-# --- Market K-line (pro-chart page; local customization) ---
-from src.api.chart_market_routes import register_market_routes  # noqa: E402
-register_market_routes(app)
-
-# --- TradingView UDF datafeed protocol (same bars, standard wire format) ---
-from src.api.udf_routes import register_udf_routes  # noqa: E402
-register_udf_routes(app)
-
 # --- Auth helpers (SSE tickets) ---
 from src.api.auth_routes import register_auth_routes  # noqa: E402
 register_auth_routes(app)
@@ -386,14 +382,6 @@ from src.api.scheduled_routes import (  # noqa: E402, F401
     _get_scheduled_research_executor,
     _scheduled_research_scheduler_enabled,
 )
-
-# --- Alert rules (IM push; local customization) ---
-from src.api.alerts_routes import register_alerts_routes  # noqa: E402
-register_alerts_routes(app)
-
-# --- Local bar warehouse (read-only dashboard; local customization) ---
-from src.api.warehouse_routes import register_warehouse_routes  # noqa: E402
-register_warehouse_routes(app)
 
 
 # ============================================================================

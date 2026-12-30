@@ -108,6 +108,8 @@ def _start_alert_poller() -> None:
     if not _alerts_enabled():
         return
     try:
+        if not _get_alert_store().load_rules():
+            return
         _get_alert_poller().start()
     except Exception:  # noqa: BLE001 — startup must not fail over a background task
         logger.exception("alert poller failed to start; alerting is idle")
@@ -131,11 +133,13 @@ async def _stop_alert_poller() -> None:
 def _wake_poller() -> None:
     """Nudge the poller so a just-created rule is measured without waiting a tick."""
     poller = _alert_poller
-    if poller is not None:
-        try:
-            poller.wake()
-        except Exception:  # pragma: no cover — advisory only
-            logger.debug("could not wake the alert poller", exc_info=True)
+    if poller is None:
+        _start_alert_poller()
+        return
+    try:
+        poller.wake()
+    except Exception:  # pragma: no cover — advisory only
+        logger.debug("could not wake the alert poller", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
