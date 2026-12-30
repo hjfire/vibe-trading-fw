@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { Layout } from "../Layout";
+import { NAVIGATION_ITEMS } from "../navigation";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { useSessionsStore } from "@/stores/sessions";
@@ -412,7 +413,7 @@ describe("Mobile web shell", () => {
     expect(screen.getByRole("link", { name: "New Chat" })).toHaveAttribute("href", "/agent");
     fireEvent.click(screen.getByRole("button", { name: "navigation.menu" }));
     expect(screen.getByRole("dialog")).toBeVisible();
-    expect(within(screen.getByRole("dialog")).getByRole("navigation").querySelectorAll("a")).toHaveLength(14);
+    expect(within(screen.getByRole("dialog")).getByRole("navigation").querySelectorAll("a")).toHaveLength(NAVIGATION_ITEMS.length);
     expect(screen.getByRole("combobox", { name: "Language" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "navigation.close" }));
     expect(screen.queryByRole("dialog")).toBeNull();

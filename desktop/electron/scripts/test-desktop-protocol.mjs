@@ -1,7 +1,26 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { desktopHandler } from "../dist/desktop-protocol.js";
+
+const builtFrontend = "../../frontend/dist";
+let frontendRoot = builtFrontend;
+let fixtureRoot;
+if (!existsSync(path.join(builtFrontend, "index.html"))) {
+  fixtureRoot = mkdtempSync(path.join(os.tmpdir(), "vibe-desktop-protocol-frontend-"));
+  mkdirSync(path.join(fixtureRoot, "assets"));
+  writeFileSync(path.join(fixtureRoot, "desktop.html"),
+    '<!doctype html><html><body><div id="root"></div>' +
+    '<link rel="modulepreload" href="/assets/Agent-fixture01.js"></body></html>');
+  writeFileSync(path.join(fixtureRoot, "index.html"),
+    '<!doctype html><html><body><div id="root"></div></body></html>');
+  writeFileSync(path.join(fixtureRoot, "assets", "Agent-fixture01.js"), "export {};\n");
+  frontendRoot = fixtureRoot;
+  console.log("No frontend build found; using temporary desktop protocol fixture");
+}
 
 let calls = 0;
 const server = createServer(async (req, res) => {
@@ -23,7 +42,7 @@ await once(server, "listening");
 try {
   let resolve;
   const ready = new Promise(r => { resolve = r; });
-  const handle = desktopHandler("../../frontend/dist", () => ready, "test-only");
+  const handle = desktopHandler(frontendRoot, () => ready, "test-only");
   const send = (pathname, options) => handle(new Request("vibe-app://app" + pathname, options));
   const pending = send("/sessions");
   const page = await send("/");
@@ -59,4 +78,5 @@ try {
 } finally {
   server.closeAllConnections();
   server.close();
+  if (fixtureRoot) rmSync(fixtureRoot, { recursive: true, force: true });
 }

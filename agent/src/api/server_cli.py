@@ -6,12 +6,12 @@ from fastapi import FastAPI
 from src.api.security import (
     _is_loopback_bind_host, _configured_api_key, install_access_log_redaction_filter,
 )
+from src.config.accessor import get_env_value
 
 
 def serve(app: FastAPI, argv: list[str] | None, *, repo_root: Path) -> int:
     """Start the API server from CLI-style arguments."""
     import argparse
-    import os
     import subprocess
     import sys
     import uvicorn
@@ -71,7 +71,7 @@ def serve(app: FastAPI, argv: list[str] | None, *, repo_root: Path) -> int:
         # protocol selection otherwise loads uvloop, two httptools extensions
         # and the WebSocket server before the first health check on macOS.
         # This does not change outbound market-data WebSocket clients.
-        desktop = sys.platform == "darwin" and os.environ.get("VIBE_TRADING_DESKTOP") == "1"
+        desktop = sys.platform == "darwin" and get_env_value("VIBE_TRADING_DESKTOP") == "1"
         protocols = {}
         if desktop and _is_loopback_bind_host(args.host):
             protocols = {"loop": "asyncio", "http": "h11", "ws": "none"}
