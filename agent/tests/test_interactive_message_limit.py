@@ -28,9 +28,14 @@ def client(tmp_path, monkeypatch):
 def test_session_route_precedence_preserves_allow_header(client, path, method):
     response = client.request("TRACE", path)
     assert response.status_code == 405
-    allowed = {m.strip() for m in response.headers["Allow"].split(",")}
-    # Starlette 1.11+ advertises the implicit HEAD alongside GET.
-    assert allowed == {method} or (method == "GET" and allowed == {"GET", "HEAD"})
+    if method == "GET":
+        # FastAPI 0.170+ routes HEAD to GET, so the missing session yields 404.
+        assert (client.head(path).status_code, response.headers["Allow"]) in {
+            (405, "GET"),
+            (404, "GET, HEAD"),
+        }
+    else:
+        assert response.headers["Allow"] == method
 
 
 @pytest.mark.parametrize("content", ["x" * 5001, "研" * 100_000, "📈" * 100_000])
