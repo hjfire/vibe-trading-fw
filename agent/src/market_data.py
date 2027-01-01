@@ -210,6 +210,10 @@ def _preferred_source(code: str) -> str:
 
 
 
+# Same exact spelling as the Binance USD-M loader. Never collapse it to spot.
+USDT_PERPETUAL = re.compile(r"[A-Z0-9]+-USDT-PERP", re.I)
+
+
 def normalize_crypto_symbol(code: str) -> str:
     """Normalize stablecoin spot aliases without changing the requested quote asset."""
     cleaned = code.strip().upper()

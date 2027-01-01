@@ -2871,6 +2871,7 @@
     "volatility": "Volatilidad",
     "winRate": "Tasa de aciertos",
     "profitFactor": "Factor de ganancia",
+    "profitLossRatio": "Relación ganancia/pérdida",
     "trades": "Operaciones",
     "maxConsecLosses": "Máx. pérdidas consecutivas",
     "avgHoldingPeriod": "Período de tenencia promedio",
@@ -4553,6 +4554,7 @@
     "autoSource": "Automática · selección y respaldo",
     "credentialsRequired": "Requiere credenciales",
     "downloaded": "Descargado · cobertura sin verificar",
+    "jobId": "ID de tarea",
     "coverageHint": "Las filas disponibles se guardan sin muestreo. Solo se marcan completos los datos verificados por calendario o rejilla temporal; los huecos no se sustituyen por datos recientes."
   },
   "updates": {
